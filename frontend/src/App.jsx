@@ -11,6 +11,7 @@ function App() {
   const [pins, setPins] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedPin, setSelectedPin] = useState(null);
+  const [deletingPinId, setDeletingPinId] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [darkMode, setDarkMode] = useState(() => {
@@ -111,12 +112,45 @@ function App() {
   function isPinAuthor(pin) {
     if (!user || !pin) return false;
     const currentUserId = user._id || user.id;
+    const owner = pin.createdBy || pin.user || pin.postedBy || pin.author || pin.authorId;
     const pinOwnerId =
-      typeof pin.user === "object"
-        ? pin.user?._id || pin.user?.id
-        : pin.user || pin.createdBy || pin.authorId;
+      owner && typeof owner === "object" ? owner._id || owner.id : owner;
 
-    return Boolean(currentUserId && pinOwnerId && currentUserId === pinOwnerId);
+    return Boolean(
+      currentUserId && pinOwnerId && String(currentUserId) === String(pinOwnerId)
+    );
+  }
+
+  async function handleDeletePin(pin) {
+    if (!window.confirm("Delete this pin?")) return;
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      window.alert("Please log in again to delete this pin.");
+      return;
+    }
+
+    setDeletingPinId(pin._id);
+    try {
+      const response = await fetch(`${API_URL}/api/pins/${pin._id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        window.alert(data.message || "Failed to delete pin.");
+        return;
+      }
+
+      setPins((currentPins) => currentPins.filter((item) => item._id !== pin._id));
+      if (selectedPin?._id === pin._id) closePinModal();
+    } catch (error) {
+      console.error("Failed to delete pin:", error);
+      window.alert("Could not delete pin. Please try again.");
+    } finally {
+      setDeletingPinId(null);
+    }
   }
 
   function handleAddComment(e) {
@@ -216,13 +250,13 @@ function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors duration-200 ${
+      className={`min-h-screen flex flex-col transition-colors duration-300 ease-in-out ${
         darkMode ? "bg-gray-950 text-gray-100" : "bg-gray-50 text-gray-900"
       }`}
     >
       {/* Smart Header / Navbar */}
       <nav
-        className={`shadow-sm px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10 border-b transition-colors ${
+        className={`shadow-sm px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10 border-b transition-colors duration-300 ease-in-out ${
           darkMode
             ? "bg-gray-900 border-gray-800"
             : "bg-white border-gray-200"
@@ -344,7 +378,7 @@ function App() {
                         <div
                           key={pin._id}
                           onClick={() => openPinModal(pin)}
-                          className={`rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition cursor-pointer group border ${
+                          className={`rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-colors duration-300 ease-in-out cursor-pointer group border ${
                             darkMode
                               ? "bg-gray-900 border-gray-800"
                               : "bg-white border-transparent"
@@ -379,6 +413,19 @@ function App() {
                             >
                               {pin.description}
                             </p>
+                            {isPinAuthor(pin) && (
+                              <button
+                                type="button"
+                                disabled={deletingPinId === pin._id}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  handleDeletePin(pin);
+                                }}
+                                className="mt-3 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {deletingPinId === pin._id ? "Deleting..." : "Delete"}
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -445,11 +492,11 @@ function App() {
       {selectedPin && (
         <div
           onClick={closePinModal}
-          className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50"
+          className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50 transition-colors duration-300 ease-in-out"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden grid grid-cols-1 md:grid-cols-2 shadow-2xl border ${
+            className={`rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden grid grid-cols-1 md:grid-cols-2 shadow-2xl border transition-colors duration-300 ease-in-out ${
               darkMode
                 ? "bg-gray-900 text-gray-100 border-gray-800"
                 : "bg-white text-gray-900 border-transparent"

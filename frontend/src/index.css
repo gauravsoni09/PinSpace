@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+html,
+body,
+#root {
+  transition: background-color 300ms ease-in-out, color 300ms ease-in-out;
+}
+
+#root [class*="bg-"],
+#root [class*="text-"],
+#root [class*="border-"],
+#root button,
+#root input,
+#root textarea,
+#root select {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 300ms;
+  transition-timing-function: ease-in-out;
+}

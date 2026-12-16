@@ -2,7 +2,6 @@ const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 
 const registerUser = async (req, res) => {
   try {
@@ -66,46 +65,86 @@ const forgotPassword = async (req, res) => {
       return res.status(404).json({ message: 'No account found with this email' });
     }
 
-    // Raw token generate karo aur DB mein hashed version save karo
+    const emailUser = process.env.EMAIL_USER?.trim();
+    const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+    const configuredFrontendUrl = process.env.FRONTEND_URL?.trim().replace(/\/+$/, '');
+    const missingConfig = [];
+    if (!emailUser) missingConfig.push('EMAIL_USER');
+    if (!brevoApiKey) missingConfig.push('BREVO_API_KEY');
+    if (process.env.NODE_ENV === 'production' && !configuredFrontendUrl) {
+      missingConfig.push('FRONTEND_URL');
+    }
+
+    if (missingConfig.length) {
+      console.error('Email send error:', new Error(`Missing configuration: ${missingConfig.join(', ')}`));
+      return res.status(503).json({ message: 'Password reset email is not configured. Please contact support.' });
+    }
+
     const resetToken = crypto.randomBytes(20).toString('hex');
     user.resetPasswordToken = crypto
       .createHash('sha256')
       .update(resetToken)
       .digest('hex');
-    user.resetPasswordExpire = Date.now() + 15 * 60 * 1000; // 15 minutes valid
+    user.resetPasswordExpire = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
 
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const frontendUrl = configuredFrontendUrl || 'http://localhost:5173';
     const resetUrl = `${frontendUrl}/reset-password/${resetToken}`;
 
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
-    });
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+        <h2 style="color: #dc2626;">PinSpace Password Reset</h2>
+        <p>Hi <strong>${user.username}</strong>,</p>
+        <p>You requested a password reset. Click the button below to set a new password (valid for <strong>15 minutes</strong>):</p>
+        <a href="${resetUrl}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 15px 0;">Reset Password</a>
+        <p style="font-size: 12px; color: #666;">If you didn't request this, you can safely ignore this email.</p>
+      </div>
+    `;
 
-    const mailOptions = {
-      from: `"PinSpace" <${process.env.EMAIL_USER}>`,
-      to: user.email,
-      subject: 'PinSpace - Password Reset Link',
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-          <h2 style="color: #dc2626;">PinSpace Password Reset</h2>
-          <p>Hi <strong>${user.username}</strong>,</p>
-          <p>You requested a password reset. Click the button below to set a new password (valid for <strong>15 minutes</strong>):</p>
-          <a href="${resetUrl}" style="display: inline-block; background-color: #dc2626; color: #ffffff; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 15px 0;">Reset Password</a>
-          <p style="font-size: 12px; color: #666;">If you didn't request this, you can safely ignore this email.</p>
-        </div>
-      `,
-    };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
 
-    await transporter.sendMail(mailOptions);
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoApiKey,
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: 'PinSpace', email: emailUser },
+          to: [{ email: user.email }],
+          subject: 'PinSpace - Password Reset Link',
+          htmlContent,
+        }),
+        signal: controller.signal,
+      });
+
+      const responseBody = await response.text();
+      if (!response.ok) {
+        throw new Error(`Brevo API returned ${response.status}: ${responseBody}`);
+      }
+    } catch (error) {
+      const timedOut = controller.signal.aborted;
+      const emailError = timedOut
+        ? new Error('Brevo email request timed out after 10 seconds')
+        : error;
+      console.error('Email send error:', emailError);
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpire = undefined;
+      await user.save();
+      return res
+        .status(timedOut ? 504 : 502)
+        .json({ message: timedOut ? 'Email service timed out. Please try again.' : 'Failed to send reset email. Please try again.' });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     res.status(200).json({ message: 'Password reset link sent to your email!' });
   } catch (error) {
-    res.status(500).json({ message: 'Failed to send reset email. Please try again.' });
+    console.error('Forgot password error:', error);
+    res.status(500).json({ message: 'Unable to process the password reset request. Please try again.' });
   }
 };
 

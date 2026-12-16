@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API_URL from "../services/api";
 
 function ResetPassword({ darkMode }) {
   const { token } = useParams();
@@ -26,7 +25,7 @@ function ResetPassword({ darkMode }) {
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/api/auth/reset-password/${token}`, {
-        method: "POST",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });

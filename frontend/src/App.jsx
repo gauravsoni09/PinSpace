@@ -5,8 +5,7 @@ import Login from "./pages/Login";
 import CreatePin from "./pages/CreatePin";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import API_URL from "./services/api";
 
 function App() {
   const [pins, setPins] = useState([]);

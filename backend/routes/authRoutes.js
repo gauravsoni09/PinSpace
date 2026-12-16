@@ -1,13 +1,16 @@
-// 1. Express aur Router import karo
 const express = require('express');
 const router = express.Router();
 
-// 2. Controller functions import karo
-const { registerUser, loginUser } = require('../controllers/authController');
+const {
+  registerUser,
+  loginUser,
+  forgotPassword,
+  resetPassword,
+} = require('../controllers/authController');
 
-// 3. Routes define karo
 router.post('/register', registerUser);
 router.post('/login', loginUser);
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password/:token', resetPassword);
 
-// 4. Router export karo
 module.exports = router;

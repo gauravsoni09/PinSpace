@@ -3,6 +3,10 @@ import { Routes, Route, Link, useNavigate, useSearchParams } from "react-router-
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import CreatePin from "./pages/CreatePin";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function App() {
   const [pins, setPins] = useState([]);
@@ -36,7 +40,7 @@ function App() {
   useEffect(() => {
     const fetchPins = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/pins");
+        const res = await fetch(`${API_URL}/api/pins`);
         const data = await res.json();
         setPins(data);
 
@@ -164,7 +168,6 @@ function App() {
       .replace(/[^a-z0-9]+/g, "-");
 
     try {
-      // Base64 Data URL ke liye direct download
       if (pin.imageUrl.startsWith("data:image/")) {
         const mimeMatch = pin.imageUrl.match(/^data:image\/([a-zA-Z0-9+]+);/);
         const ext = mimeMatch ? mimeMatch[1].replace("jpeg", "jpg") : "png";
@@ -177,7 +180,6 @@ function App() {
         return;
       }
 
-      // External HTTP/HTTPS URL ke liye blob fetch download
       const response = await fetch(pin.imageUrl);
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
@@ -191,7 +193,6 @@ function App() {
       document.body.removeChild(link);
       URL.revokeObjectURL(blobUrl);
     } catch (err) {
-      // Agar external site CORS block kare toh naye tab mein khol do
       window.open(pin.imageUrl, "_blank", "noopener,noreferrer");
     }
   }
@@ -393,6 +394,14 @@ function App() {
           <Route
             path="/login"
             element={<Login setUser={setUser} darkMode={darkMode} />}
+          />
+          <Route
+            path="/forgot-password"
+            element={<ForgotPassword darkMode={darkMode} />}
+          />
+          <Route
+            path="/reset-password/:token"
+            element={<ResetPassword darkMode={darkMode} />}
           />
           <Route
             path="/create"

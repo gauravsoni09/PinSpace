@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+function CreatePin({ onPinCreated, darkMode }) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [uploadMode, setUploadMode] = useState("url");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  function handleFileChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file (JPG, PNG, WEBP).");
+      return;
+    }
+
+    // 7 MB limit (Base64 ke baad ~9.3 MB banta hai jo backend ke 10MB limit mein fit hota hai)
+    if (file.size > 7 * 1024 * 1024) {
+      setError("Image size must be under 7 MB for direct upload.");
+      return;
+    }
+
+    setError("");
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImageUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const token = localStorage.getItem("token");
+    const savedUser = JSON.parse(localStorage.getItem("user") || "null");
+
+    if (!token) {
+      setError("Please login first to create a pin.");
+      return;
+    }
+
+    if (!imageUrl) {
+      setError("Please provide an image URL or select an image file.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`${API_URL}/api/pins`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ title, description, imageUrl }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        const pinWithOwner = {
+          ...data,
+          user: data.user || savedUser?._id || savedUser?.id,
+        };
+        if (onPinCreated) onPinCreated(pinWithOwner);
+        navigate("/");
+      } else {
+        setError(data.message || "Failed to create pin");
+      }
+    } catch (err) {
+      setError("Something went wrong. Please try again.");
+    }
+  }
+
+  return (
+    <div
+      className={`min-h-screen flex items-center justify-center p-4 ${
+        darkMode ? "bg-gray-950" : "bg-gray-100"
+      }`}
+    >
+      <div
+        className={`p-8 rounded-2xl shadow-md w-full max-w-md border ${
+          darkMode
+            ? "bg-gray-900 border-gray-800 text-gray-100"
+            : "bg-white border-transparent text-gray-800"
+        }`}
+      >
+        <h2 className="text-2xl font-bold text-center mb-6">
+          Create a New Pin
+        </h2>
+
+        {error && (
+          <p className="text-red-500 text-sm mb-4 text-center">{error}</p>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <input
+            type="text"
+            placeholder="Pin Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              darkMode
+                ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
+                : "bg-white border-gray-300 text-gray-900"
+            }`}
+          />
+
+          <textarea
+            placeholder="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows="3"
+            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              darkMode
+                ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
+                : "bg-white border-gray-300 text-gray-900"
+            }`}
+          />
+
+          {/* Switch between URL and Local Device File */}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setUploadMode("url");
+                setImageUrl("");
+                setError("");
+              }}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                uploadMode === "url"
+                  ? "bg-red-600 text-white border-red-600"
+                  : darkMode
+                  ? "bg-gray-800 text-gray-300 border-gray-700"
+                  : "bg-gray-100 text-gray-700 border-gray-300"
+              }`}
+            >
+              🔗 Paste Image URL
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setUploadMode("file");
+                setImageUrl("");
+                setError("");
+              }}
+              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                uploadMode === "file"
+                  ? "bg-red-600 text-white border-red-600"
+                  : darkMode
+                  ? "bg-gray-800 text-gray-300 border-gray-700"
+                  : "bg-gray-100 text-gray-700 border-gray-300"
+              }`}
+            >
+              📁 Upload from Device
+            </button>
+          </div>
+
+          {uploadMode === "url" ? (
+            <input
+              type="url"
+              placeholder="Image URL (https://...)"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              required
+              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
+                darkMode
+                  ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
+                  : "bg-white border-gray-300 text-gray-900"
+              }`}
+            />
+          ) : (
+            <div>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleFileChange}
+                required={!imageUrl}
+                className={`w-full px-3 py-2 border rounded-lg text-sm file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700 ${
+                  darkMode
+                    ? "bg-gray-800 border-gray-700 text-gray-300"
+                    : "bg-white border-gray-300 text-gray-700"
+                }`}
+              />
+              <p
+                className={`text-[11px] mt-1 ${
+                  darkMode ? "text-gray-400" : "text-gray-500"
+                }`}
+              >
+                Max size: 7 MB (JPG, PNG, WEBP)
+              </p>
+            </div>
+          )}
+
+          {/* Live Image Preview */}
+          {imageUrl && (
+            <div className="rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700 max-h-48 flex justify-center bg-black/5">
+              <img
+                src={imageUrl}
+                alt="Preview"
+                className="max-h-48 object-contain"
+              />
+            </div>
+          )}
+
+          {/* Uploader Content Warning */}
+          <div
+            className={`p-3 rounded-lg text-xs border ${
+              darkMode
+                ? "bg-amber-950/40 border-amber-800 text-amber-300"
+                : "bg-amber-50 border-amber-300 text-amber-800"
+            }`}
+          >
+            ⚠️ <strong>Content Warning:</strong> Uploading any type of sexual,
+            explicit, or NSFW content is strictly not allowed on PinSpace.
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
+          >
+            Publish Pin
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default CreatePin;

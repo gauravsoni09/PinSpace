@@ -284,11 +284,15 @@ const updateName = async (req, res) => {
       }
 
       const recentChanges = getRecentNameChanges(currentUser.nameChangeTimestamps, now.getTime());
+      if ((currentUser.name || currentUser.username) === name) {
+        return res.status(200).json({
+          message: 'Your name is already set to this value',
+          name: currentUser.name || currentUser.username,
+          remainingNameChanges: Math.max(0, NAME_CHANGE_LIMIT - recentChanges.length),
+        });
+      }
       if (recentChanges.length >= NAME_CHANGE_LIMIT) {
         return res.status(429).json({ message: 'You can only change your name 2 times a day.' });
-      }
-      if ((currentUser.name || currentUser.username) === name) {
-        return res.status(400).json({ message: 'Your name is already set to this value' });
       }
 
       return res.status(409).json({ message: 'Unable to update your name. Please try again.' });

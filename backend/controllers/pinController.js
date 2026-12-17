@@ -90,8 +90,13 @@ const updatePin = async (req, res) => {
       }
     }
 
+    const changed = title !== pin.title || description !== (pin.description || '');
     pin.title = title;
     pin.description = description;
+    if (changed) {
+      pin.edited = true;
+      pin.editedAt = new Date();
+    }
     await pin.save();
     await pin.populate('createdBy', '_id username');
     return res.status(200).json(pin);

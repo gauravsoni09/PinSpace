@@ -163,7 +163,12 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
       <div className="flex items-start justify-between gap-3 px-1 pt-2.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{pin.title}</h2>
-          {owner && <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">by {owner}</p>}
+          {(owner || pin.edited) && (
+            <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+              {owner && `by ${owner}`}
+              {pin.edited && <span>{owner ? " · Edited" : "· Edited"}</span>}
+            </p>
+          )}
         </div>
         {likeCount > 0 && (
           <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">❤️ {likeCount}</span>
@@ -376,7 +381,19 @@ function PinModal({
                 </span>
               )}
             </div>
-            {owner && <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Posted by {owner}</p>}
+            {(owner || pin.edited) && (
+              <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                {owner && `Posted by ${owner}`}
+                {pin.edited && (
+                  <span
+                    className={owner ? "ml-2 text-xs" : "text-xs"}
+                    title={pin.editedAt ? new Date(pin.editedAt).toLocaleString() : undefined}
+                  >
+                    Edited
+                  </span>
+                )}
+              </p>
+            )}
             {!isEditing && pin.description && (
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
                 {pin.description}

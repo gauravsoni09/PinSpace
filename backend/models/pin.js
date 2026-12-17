@@ -12,6 +12,13 @@ const pinSchema = new mongoose.Schema(
             type: String,
             default: '',
         },
+        edited: {
+            type: Boolean,
+            default: false,
+        },
+        editedAt: {
+            type: Date,
+        },
         imageUrl: {
             type: String,
             required: true,

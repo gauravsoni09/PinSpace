@@ -31,16 +31,36 @@ const createPin = async (req, res) => {
 
 const getAllPins = async (req, res) => {
   try {
-    const pins = await Pin.find()
+    const hasPagination = req.query.limit !== undefined || req.query.page !== undefined;
+    let query = Pin.find()
       .populate('createdBy', '_id username')
       .sort({ createdAt: -1 });
 
-    res.status(200).json(pins);
+    if (hasPagination) {
+      const page = req.query.page === undefined ? 1 : Number(req.query.page);
+      const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
+      const skip = (page - 1) * limit;
+      if (
+        !Number.isSafeInteger(page) ||
+        page < 1 ||
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 100 ||
+        !Number.isSafeInteger(skip)
+      ) {
+        return res.status(400).json({ message: 'Page must be positive and limit must be between 1 and 100' });
+      }
+
+      query = query.skip(skip).limit(limit);
+    }
+
+    const pins = await query.exec();
+    return res.status(200).json(pins);
+  } catch (error) {
+    console.error('Failed to fetch pins:', error);
+    return res.status(500).json({ message: 'Failed to load pins' });
   }
-  catch (error) {
-    res.status(500).json({message: error.message});
-  }
-}
+};
 
 const toggleLike = async (req, res) => {
   try {

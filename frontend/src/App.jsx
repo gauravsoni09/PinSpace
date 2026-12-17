@@ -1047,6 +1047,14 @@ function AppShell() {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 404) {
+        if (requestId === notificationRequestRef.current) {
+          setNotifications([]);
+          setUnreadCount(0);
+          setNotificationError("Notifications are unavailable right now.");
+        }
+        return;
+      }
       if (!res.ok) throw new Error(data.message || "Couldn't load notifications.");
       if (requestId !== notificationRequestRef.current) return;
       setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
@@ -1435,7 +1443,7 @@ function AppShell() {
                     <section
                       role="dialog"
                       aria-label="Notifications"
-                      className="absolute right-0 top-full z-[70] mt-3 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:w-96"
+                      className="absolute right-0 top-full z-70 mt-3 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:w-96"
                     >
                       <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 dark:border-zinc-800">
                         <div className="min-w-0">

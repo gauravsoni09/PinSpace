@@ -4,6 +4,7 @@ const {
   createPin,
   getAllPins,
   toggleLike,
+  addComment,
   verifyAdmin,
   deletePinAsAdmin,
   deletePin,
@@ -18,6 +19,7 @@ router.post('/', protect, createPin);
 router.post('/admin/verify', verifyAdmin);
 router.delete('/admin/:id', deletePinAsAdmin);
 router.post('/:id/like', protect, toggleLike);
+router.post('/:id/comments', protect, addComment);
 router.delete('/:id', protect, deletePin);
 router.put('/:id', protect, updatePin);
 

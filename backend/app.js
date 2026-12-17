@@ -3,6 +3,7 @@ const cors = require("cors");
 
 const authRoutes = require("./routes/authRoutes");
 const pinRoutes = require("./routes/pinRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 
 const app = express();
 
@@ -14,6 +15,7 @@ app.use(express.urlencoded({ limit: "10mb", extended: true }));
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/pins", pinRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 // Health Check Route
 app.get("/", (req, res) => {

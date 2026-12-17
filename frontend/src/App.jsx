@@ -47,7 +47,9 @@ const getOwnerName = (pin) => {
 
 function timeAgo(ts) {
   if (!ts) return "";
-  const s = Math.floor((Date.now() - ts) / 1000);
+  const timestamp = new Date(ts).getTime();
+  if (!Number.isFinite(timestamp)) return "";
+  const s = Math.floor((Date.now() - timestamp) / 1000);
   if (s < 60) return "just now";
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ago`;
@@ -55,7 +57,7 @@ function timeAgo(ts) {
   if (h < 24) return `${h}h ago`;
   const d = Math.floor(h / 24);
   if (d < 30) return `${d}d ago`;
-  return new Date(ts).toLocaleDateString();
+  return new Date(timestamp).toLocaleDateString();
 }
 
 const FALLBACK_IMG =
@@ -246,6 +248,7 @@ function PinModal({
   const [editTitle, setEditTitle] = useState(pin.title || "");
   const [editDescription, setEditDescription] = useState(pin.description || "");
   const [saving, setSaving] = useState(false);
+  const [postingComment, setPostingComment] = useState(false);
   const owner = getOwnerName(pin);
 
   const cancelEdit = useCallback(() => {
@@ -291,11 +294,18 @@ function PinModal({
     if (await downloadImage(pin)) onToast("Download started", "success");
   }
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
-    if (!text.trim()) return;
-    onAddComment(pin._id, text.trim());
-    setText("");
+    const commentText = text.trim();
+    if (!commentText || postingComment) return;
+
+    setPostingComment(true);
+    try {
+      const added = await onAddComment(pin._id, commentText);
+      if (added !== false) setText("");
+    } finally {
+      setPostingComment(false);
+    }
   }
 
   const hasChanges =
@@ -544,7 +554,7 @@ function PinModal({
           <div className="border-t border-zinc-100 p-4 dark:border-zinc-800">
             {user ? (
               <form onSubmit={submit} className="flex items-center gap-2">
-                <Avatar name={user.username} />
+                <Avatar name={user.name || user.username} />
                 <input
                   type="text"
                   value={text}
@@ -552,14 +562,15 @@ function PinModal({
                   onChange={(e) => setText(e.target.value)}
                   placeholder="Add a comment"
                   aria-label="Add a comment"
+                  disabled={postingComment}
                   className="min-w-0 flex-1 rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm text-zinc-900 placeholder-zinc-400 transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                 />
                 <button
                   type="submit"
-                  disabled={!text.trim()}
+                  disabled={!text.trim() || postingComment}
                   className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
                 >
-                  Post
+                  {postingComment ? "Posting…" : "Post"}
                 </button>
               </form>
             ) : (
@@ -981,9 +992,17 @@ function AppShell() {
   const [error, setError] = useState(false);
   const [pinToDelete, setPinToDelete] = useState(null);
   const [deletingPinId, setDeletingPinId] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const [markingNotificationsRead, setMarkingNotificationsRead] = useState(false);
+  const [notificationError, setNotificationError] = useState("");
 
   const [user, setUser] = useState(() => read("user", null));
   const [comments, setComments] = useState(() => read("pinspace_comments", {}));
+  const notificationMenuRef = useRef(null);
+  const notificationRequestRef = useRef(0);
   const [darkMode, setDarkMode] = useState(() => {
     const saved = getLocalStorageItem("pinspace_dark");
     if (saved !== null) return saved === "true";
@@ -1015,6 +1034,63 @@ function AppShell() {
     fetchPins();
   }, [fetchPins]);
 
+  const fetchNotifications = useCallback(async () => {
+    if (!user) return;
+    const requestId = ++notificationRequestRef.current;
+    const token = getLocalStorageItem("token");
+    setLoadingNotifications(true);
+    setNotificationError("");
+
+    try {
+      if (!token) throw new Error("Your session expired. Log in again.");
+      const res = await fetch(`${API_URL}/api/notifications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't load notifications.");
+      if (requestId !== notificationRequestRef.current) return;
+      setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+      setUnreadCount(Number(data.unreadCount) || 0);
+    } catch (error) {
+      if (requestId === notificationRequestRef.current) {
+        setNotificationError(error.message || "Couldn't load notifications.");
+      }
+    } finally {
+      if (requestId === notificationRequestRef.current) setLoadingNotifications(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      notificationRequestRef.current += 1;
+      return undefined;
+    }
+
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchNotifications();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchNotifications, user]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return undefined;
+    const dismissOutside = (event) => {
+      if (!notificationMenuRef.current?.contains(event.target)) setNotificationsOpen(false);
+    };
+    const dismissEscape = (event) => {
+      if (event.key === "Escape") setNotificationsOpen(false);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissEscape);
+    };
+  }, [notificationsOpen]);
+
   /* persistence */
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -1037,8 +1113,44 @@ function AppShell() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     setUser(null);
+    setNotifications([]);
+    setUnreadCount(0);
+    setNotificationsOpen(false);
+    setNotificationError("");
     toast("You've been logged out", "success");
     navigate("/");
+  }
+
+  async function markAllNotificationsRead() {
+    if (!unreadCount || markingNotificationsRead) return;
+    const token = getLocalStorageItem("token");
+    if (!token) {
+      setNotificationError("Your session expired. Log in again.");
+      return;
+    }
+
+    setMarkingNotificationsRead(true);
+    setNotificationError("");
+    try {
+      const res = await fetch(`${API_URL}/api/notifications/read-all`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't mark notifications as read.");
+      setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+      setUnreadCount(0);
+    } catch (error) {
+      setNotificationError(error.message || "Couldn't mark notifications as read.");
+    } finally {
+      setMarkingNotificationsRead(false);
+    }
+  }
+
+  function openNotification(notification) {
+    setNotificationsOpen(false);
+    const pinId = notification.pin?._id;
+    if (pinId) navigate(`/?pin=${encodeURIComponent(pinId)}`);
   }
 
   function handleAccountDeleted() {
@@ -1065,6 +1177,10 @@ function AppShell() {
       )
     );
     setUser(null);
+    setNotifications([]);
+    setUnreadCount(0);
+    setNotificationsOpen(false);
+    setNotificationError("");
   }
 
   function handleNameUpdated(name) {
@@ -1158,10 +1274,44 @@ function AppShell() {
       });
   }
 
-  function addComment(pinId, text) {
-    if (!user) return toast("Log in to comment", "error");
-    const c = { id: Date.now(), author: user.username, authorId: getUserId(user), text, pinned: false };
-    setComments((prev) => ({ ...prev, [pinId]: [...(prev[pinId] || []), c] }));
+  async function addComment(pinId, text) {
+    if (!user) {
+      toast("Log in to comment", "error");
+      return false;
+    }
+
+    const token = getLocalStorageItem("token");
+    if (!token) {
+      toast("Your session expired. Log in again to comment.", "error");
+      navigate("/login");
+      return false;
+    }
+
+    try {
+      const res = await fetch(`${API_URL}/api/pins/${pinId}/comments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ text }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't post your comment.");
+
+      const c = {
+        id: Date.now(),
+        author: user.name || user.username,
+        authorId: getUserId(user),
+        text,
+        pinned: false,
+      };
+      setComments((prev) => ({ ...prev, [pinId]: [...(prev[pinId] || []), c] }));
+      return true;
+    } catch (error) {
+      toast(error.message || "Couldn't post your comment.", "error");
+      return false;
+    }
   }
   const deleteComment = (pinId, commentId) =>
     setComments((prev) => ({ ...prev, [pinId]: (prev[pinId] || []).filter((c) => c.id !== commentId) }));
@@ -1249,6 +1399,132 @@ function AppShell() {
                   <span>+</span>
                   <span className="hidden sm:inline">Create</span>
                 </Link>
+                <div ref={notificationMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const opening = !notificationsOpen;
+                      setNotificationsOpen(opening);
+                      if (opening) fetchNotifications();
+                    }}
+                    aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+                    aria-haspopup="dialog"
+                    aria-expanded={notificationsOpen}
+                    title="Notifications"
+                    className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-zinc-600 transition hover:bg-zinc-100 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-red-500 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-red-400"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      className="size-5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 21h4" />
+                    </svg>
+                    {unreadCount > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-red-600 px-1 text-[10px] font-bold leading-none text-white shadow-sm dark:border-zinc-950">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notificationsOpen && (
+                    <section
+                      role="dialog"
+                      aria-label="Notifications"
+                      className="absolute right-0 top-full z-[70] mt-3 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:w-96"
+                    >
+                      <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 dark:border-zinc-800">
+                        <div className="min-w-0">
+                          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Notifications</h2>
+                          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                            {unreadCount ? `${unreadCount} unread` : "You're all caught up"}
+                          </p>
+                        </div>
+                        {unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={markAllNotificationsRead}
+                            disabled={markingNotificationsRead}
+                            className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            {markingNotificationsRead ? "Marking…" : "Mark all as read"}
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-[70vh] overflow-y-auto p-2">
+                        {notificationError && (
+                          <div className="m-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
+                            <p>{notificationError}</p>
+                            <button
+                              type="button"
+                              onClick={fetchNotifications}
+                              className="mt-2 text-xs font-semibold underline underline-offset-2"
+                            >
+                              Try again
+                            </button>
+                          </div>
+                        )}
+                        {loadingNotifications && notifications.length === 0 ? (
+                          <p className="px-3 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400" role="status">
+                            Loading notifications…
+                          </p>
+                        ) : notifications.length === 0 && !notificationError ? (
+                          <p className="px-3 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            No notifications yet.
+                          </p>
+                        ) : (
+                          <ul className="space-y-1">
+                            {notifications.map((notification) => {
+                              const actorName =
+                                notification.actor?.name || notification.actor?.username || "Someone";
+                              const pinTitle = notification.pin?.title || "a pin";
+                              const isComment = notification.type === "comment";
+                              return (
+                                <li key={notification._id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => openNotification(notification)}
+                                    className={`flex w-full items-start gap-3 rounded-xl p-3 text-left transition hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 ${
+                                      notification.isRead
+                                        ? "text-zinc-600 dark:text-zinc-400"
+                                        : "bg-red-50/70 text-zinc-800 ring-1 ring-red-100/80 dark:bg-red-950/25 dark:text-zinc-200 dark:ring-red-900/40"
+                                    }`}
+                                  >
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-red-500 to-rose-600 text-sm font-bold text-white shadow-sm">
+                                      {actorName.charAt(0).toUpperCase()}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block text-sm leading-5">
+                                        <strong className="font-semibold text-zinc-950 dark:text-white">{actorName}</strong>
+                                        {isComment ? " commented on " : " liked your pin "}
+                                        <strong className="font-semibold text-zinc-950 dark:text-white">{pinTitle}</strong>
+                                        {isComment && notification.commentText ? `: ${notification.commentText}` : ""}
+                                      </span>
+                                      <span className="mt-1.5 block text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                        {timeAgo(notification.updatedAt || notification.createdAt)}
+                                      </span>
+                                    </span>
+                                    {notification.pin?.imageUrl && (
+                                      <img
+                                        src={notification.pin.imageUrl}
+                                        alt=""
+                                        className="size-11 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-800"
+                                      />
+                                    )}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                </div>
                 <Link
                   to="/profile"
                   title={user?.name || "Profile"}

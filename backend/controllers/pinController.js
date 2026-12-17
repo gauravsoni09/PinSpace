@@ -1,4 +1,5 @@
 const Pin = require('../models/pin');
+const Notification = require('../models/Notification');
 const mongoose = require('mongoose');
 const { timingSafeEqual } = require('crypto');
 
@@ -61,8 +62,64 @@ const toggleLike = async (req, res) => {
     }
 
     await pin.save();
+    const ownerId = pin.createdBy?._id || pin.createdBy;
+    if (likeIndex === -1 && String(ownerId) !== userId) {
+      try {
+        await Notification.updateOne(
+          { recipient: ownerId, actor: userId, pin: pin._id, type: 'like' },
+          {
+            $set: { isRead: false },
+            $setOnInsert: { recipient: ownerId, actor: userId, pin: pin._id, type: 'like' },
+          },
+          { upsert: true }
+        );
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+      }
+    }
+
     const likes = [...pin.likes];
     return res.status(200).json({ likes, likeCount: likes.length });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const addComment = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: 'Pin not found' });
+    }
+
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!text) {
+      return res.status(400).json({ message: 'Comment text is required' });
+    }
+    if (text.length > 280) {
+      return res.status(400).json({ message: 'Comment must be 280 characters or fewer' });
+    }
+
+    const pin = await Pin.findById(req.params.id);
+    if (!pin) {
+      return res.status(404).json({ message: 'Pin not found' });
+    }
+
+    const actorId = req.user?._id || req.user?.id || req.user;
+    const ownerId = pin.createdBy?._id || pin.createdBy;
+    pin.comments.push({ user: actorId, text });
+    await pin.save();
+
+    if (String(actorId) !== String(ownerId)) {
+      await Notification.create({
+        recipient: ownerId,
+        actor: actorId,
+        type: 'comment',
+        pin: pin._id,
+        commentText: text.slice(0, 160),
+      });
+    }
+
+    return res.status(201).json({ message: 'Comment added' });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -177,6 +234,7 @@ module.exports = {
   createPin,
   getAllPins,
   toggleLike,
+  addComment,
   verifyAdmin,
   deletePinAsAdmin,
   deletePin,

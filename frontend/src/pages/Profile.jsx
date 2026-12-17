@@ -1,0 +1,268 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Alert, Button, Input, PasswordInput } from "../components/FormControls";
+import { useToast } from "../components/useToast";
+import API_URL from "../services/api";
+import { getLocalStorageItem } from "../services/storage";
+
+const panelClass =
+  "rounded-2xl border border-zinc-200 bg-white shadow-sm transition-colors duration-300 dark:border-zinc-800 dark:bg-zinc-900";
+
+function Profile({ onAccountDeleted }) {
+  const [profile, setProfile] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  useEffect(() => {
+    let active = true;
+    const token = getLocalStorageItem("token");
+
+    fetch(`${API_URL}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 401) {
+            navigate("/login", { replace: true, state: { from: "/profile" } });
+          }
+          throw new Error(data.message || "Couldn't load your profile.");
+        }
+        if (active) setProfile(data);
+      })
+      .catch((error) => {
+        if (active) setProfileError(error.message || "Couldn't load your profile.");
+      })
+      .finally(() => {
+        if (active) setLoadingProfile(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  async function handleChangePassword(event) {
+    event.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+    if (newPassword.length < 6) {
+      const message = "New password must be at least 6 characters.";
+      setPasswordError(message);
+      toast(message, "error");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      const message = "New passwords do not match.";
+      setPasswordError(message);
+      toast(message, "error");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/change-password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getLocalStorageItem("token")}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't update your password.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordSuccess(data.message || "Password updated successfully");
+      toast("Password updated successfully", "success");
+    } catch (error) {
+      const message = error.message || "Couldn't update your password.";
+      setPasswordError(message);
+      toast(message, "error");
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  async function handleDeleteAccount(event) {
+    event.preventDefault();
+    setDeleteError("");
+    if (!window.confirm("Permanently delete your account and all your uploaded pins? This cannot be undone.")) {
+      return;
+    }
+
+    setDeletingAccount(true);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/account`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getLocalStorageItem("token")}`,
+        },
+        body: JSON.stringify({ password: deletePassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't delete your account.");
+
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      onAccountDeleted?.();
+      toast("Your account has been deleted", "success");
+      navigate("/", { replace: true });
+    } catch (error) {
+      const message = error.message || "Couldn't delete your account.";
+      setDeleteError(message);
+      toast(message, "error");
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
+  const joinedDate = profile?.joinedAt
+    ? new Date(profile.joinedAt).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      })
+    : "";
+
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+      <header className="mb-7">
+        <p className="text-sm font-semibold text-red-600">PinSpace</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">Your profile</h1>
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          Manage your account and password.
+        </p>
+      </header>
+
+      {loadingProfile ? (
+        <div className={`${panelClass} p-6 text-sm text-zinc-500 dark:text-zinc-400`} role="status">
+          Loading your profile…
+        </div>
+      ) : profileError ? (
+        <Alert>{profileError}</Alert>
+      ) : (
+        <div className="space-y-6">
+          <section className={`${panelClass} p-6 sm:p-8`}>
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 items-center gap-4">
+                {profile.avatar ? (
+                  <img
+                    src={profile.avatar}
+                    alt=""
+                    className="size-16 shrink-0 rounded-full bg-zinc-100 object-cover ring-2 ring-red-100 dark:bg-zinc-800 dark:ring-red-950"
+                  />
+                ) : (
+                  <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-red-600 text-2xl font-bold text-white">
+                    {profile.avatarInitial || profile.username?.charAt(0).toUpperCase() || "?"}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <h2 className="truncate text-xl font-bold">{profile.username}</h2>
+                  <p className="mt-1 truncate text-sm text-zinc-600 dark:text-zinc-400">{profile.email}</p>
+                  {joinedDate && (
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-500">Joined {joinedDate}</p>
+                  )}
+                </div>
+              </div>
+              <div className="grid flex-1 grid-cols-2 gap-3 sm:max-w-sm sm:ml-auto">
+                <div className="rounded-xl bg-zinc-50 p-4 text-center dark:bg-zinc-800/70">
+                  <p className="text-2xl font-bold">{profile.totalPins}</p>
+                  <p className="mt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Pins</p>
+                </div>
+                <div className="rounded-xl bg-zinc-50 p-4 text-center dark:bg-zinc-800/70">
+                  <p className="text-2xl font-bold">{profile.totalLikesReceived}</p>
+                  <p className="mt-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Likes Received</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className={`${panelClass} p-6 sm:p-8`}>
+            <h2 className="text-lg font-bold">Change password</h2>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Choose a new password with at least 6 characters.
+            </p>
+            <form onSubmit={handleChangePassword} className="mt-5 space-y-4">
+              {passwordError && <Alert>{passwordError}</Alert>}
+              {passwordSuccess && <Alert type="success">{passwordSuccess}</Alert>}
+              <PasswordInput
+                id="current-password"
+                label="Current Password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                required
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <PasswordInput
+                  id="new-password"
+                  label="New Password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  required
+                />
+                <PasswordInput
+                  id="confirm-password"
+                  label="Confirm New Password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" loading={savingPassword}>
+                {savingPassword ? "Updating…" : "Update password"}
+              </Button>
+            </form>
+          </section>
+
+          <section className="rounded-2xl border border-red-200 bg-red-50/70 p-6 shadow-sm transition-colors duration-300 dark:border-red-900/70 dark:bg-red-950/20 sm:p-8">
+            <h2 className="text-lg font-bold text-red-800 dark:text-red-300">Danger zone</h2>
+            <p className="mt-1 text-sm text-red-800/80 dark:text-red-300/80">
+              Deleting your account permanently removes your account and all of your uploaded pins.
+              This action cannot be undone.
+            </p>
+            <form onSubmit={handleDeleteAccount} className="mt-5 space-y-4">
+              {deleteError && <Alert>{deleteError}</Alert>}
+              <Input
+                id="delete-account-password"
+                label="Current Password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(event) => setDeletePassword(event.target.value)}
+                required
+              />
+              <button
+                type="submit"
+                disabled={deletingAccount}
+                className="inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deletingAccount ? "Deleting account…" : "Delete account"}
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default Profile;

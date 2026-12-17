@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const Pin = require('../models/pin');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -182,4 +183,108 @@ const resetPassword = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, loginUser, forgotPassword, resetPassword };
+const getProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user).select('-password');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const [stats] = await Pin.aggregate([
+      { $match: { createdBy: user._id } },
+      {
+        $group: {
+          _id: null,
+          totalPins: { $sum: 1 },
+          totalLikes: {
+            $sum: { $size: { $ifNull: ['$likes', []] } },
+          },
+        },
+      },
+    ]);
+
+    return res.status(200).json({
+      name: user.username,
+      username: user.username,
+      email: user.email,
+      avatar: user.avatar || '',
+      avatarInitial: (user.username || user.email || '?').charAt(0).toUpperCase(),
+      createdAt: user.createdAt,
+      joinedAt: user.createdAt,
+      totalPins: stats?.totalPins || 0,
+      totalLikes: stats?.totalLikes || 0,
+      totalLikesReceived: stats?.totalLikes || 0,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      return res.status(400).json({ message: 'Current and new passwords are required' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    const user = await User.findById(req.user);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      return res.status(401).json({ message: 'Current password is incorrect' });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    return res.status(200).json({ message: 'Password updated successfully' });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const deleteAccount = async (req, res) => {
+  try {
+    const { password } = req.body || {};
+    if (typeof password !== 'string' || !password) {
+      return res.status(400).json({ message: 'Password is required' });
+    }
+
+    const user = await User.findById(req.user);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    if (!(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: 'Password is incorrect' });
+    }
+
+    await Pin.deleteMany({ createdBy: user._id });
+    await Pin.updateMany(
+      { createdBy: { $ne: user._id } },
+      {
+        $pull: {
+          likes: user._id,
+          comments: { user: user._id },
+        },
+      }
+    );
+    await user.deleteOne();
+
+    return res.status(200).json({ message: 'Account deleted' });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+module.exports = {
+  registerUser,
+  loginUser,
+  forgotPassword,
+  resetPassword,
+  getProfile,
+  changePassword,
+  deleteAccount,
+};

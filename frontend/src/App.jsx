@@ -6,6 +6,7 @@ import CreatePin from "./pages/CreatePin";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
 import HashtagAutocompleteTextarea from "./components/HashtagAutocompleteTextarea";
 import { ToastProvider } from "./components/Toast";
 import { useToast } from "./components/useToast";
@@ -202,7 +203,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
             <LinkedDescription
               text={pin.description}
               onHashtagClick={onHashtagClick}
-              className="mt-1 line-clamp-2 break-words text-xs text-zinc-600 dark:text-zinc-400"
+              className="mt-1 line-clamp-2 wrap-break-word text-xs text-zinc-600 dark:text-zinc-400"
             />
           )}
           {(owner || pin.edited) && (
@@ -1020,6 +1021,32 @@ function AppShell() {
     navigate("/");
   }
 
+  function handleAccountDeleted() {
+    const deletedUserId = String(getUserId(user));
+    setPins((current) =>
+      current
+        .filter((pin) => String(getOwnerId(pin)) !== deletedUserId)
+        .map((pin) => {
+          const likes = Array.isArray(pin.likes)
+            ? pin.likes.filter(
+                (like) =>
+                  String(typeof like === "object" ? like._id || like.id : like) !== deletedUserId
+              )
+            : [];
+          return { ...pin, likes, likeCount: likes.length };
+        })
+    );
+    setComments((current) =>
+      Object.fromEntries(
+        Object.entries(current).map(([pinId, pinComments]) => [
+          pinId,
+          pinComments.filter((comment) => String(comment.authorId) !== deletedUserId),
+        ])
+      )
+    );
+    setUser(null);
+  }
+
   function handlePinCreated(newPin) {
     setPins((prev) => [newPin, ...prev]);
   }
@@ -1195,8 +1222,14 @@ function AppShell() {
                   <span>+</span>
                   <span className="hidden sm:inline">Create</span>
                 </Link>
-                <Avatar name={user.username} />
-                <span className="hidden text-sm font-medium sm:inline">{user.username}</span>
+                <Link
+                  to="/profile"
+                  aria-label="Open your profile"
+                  className="flex items-center gap-2 rounded-full transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <Avatar name={user.username} />
+                  <span className="hidden text-sm font-medium sm:inline">{user.username}</span>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="rounded-full px-3 py-2 text-sm font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-red-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
@@ -1254,6 +1287,16 @@ function AppShell() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route path="/admin" element={<Admin />} />
+          <Route
+            path="/profile"
+            element={
+              user ? (
+                <Profile onAccountDeleted={handleAccountDeleted} />
+              ) : (
+                <Navigate to="/login" state={{ from: "/profile" }} replace />
+              )
+            }
+          />
           <Route
             path="/create"
             element={

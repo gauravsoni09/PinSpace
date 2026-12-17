@@ -1,8 +1,50 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API_URL from "../services/api";
 import { getLocalStorageItem } from "../services/storage";
 import HashtagAutocompleteTextarea from "../components/HashtagAutocompleteTextarea";
+
+function formatFileSize(bytes) {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function readAsDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error("Unable to read image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function compressImage(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const width = Math.min(bitmap.width, 1080);
+    const height = Math.round(bitmap.height * (width / bitmap.width));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable");
+    context.drawImage(bitmap, 0, 0, width, height);
+
+    const compressed = await new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/jpeg", 0.75);
+    });
+    if (!compressed || compressed.size >= file.size) {
+      return { blob: file, compressed: false };
+    }
+    return { blob: compressed, compressed: true };
+  } catch {
+    return { blob: file, compressed: false };
+  } finally {
+    bitmap?.close();
+  }
+}
 
 function CreatePin({ onPinCreated, darkMode }) {
   const [title, setTitle] = useState("");
@@ -10,9 +52,15 @@ function CreatePin({ onPinCreated, darkMode }) {
   const [imageUrl, setImageUrl] = useState("");
   const [uploadMode, setUploadMode] = useState("url");
   const [error, setError] = useState("");
+  const [uploadNote, setUploadNote] = useState("");
+  const [processingImage, setProcessingImage] = useState(false);
+  const uploadNoteTimer = useRef(null);
+  const fileSelection = useRef(0);
   const navigate = useNavigate();
 
-  function handleFileChange(e) {
+  useEffect(() => () => window.clearTimeout(uploadNoteTimer.current), []);
+
+  async function handleFileChange(e) {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -28,11 +76,29 @@ function CreatePin({ onPinCreated, darkMode }) {
     }
 
     setError("");
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImageUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
+    setUploadNote("");
+    setProcessingImage(true);
+    const selection = ++fileSelection.current;
+    try {
+      const { blob, compressed } = await compressImage(file);
+      const dataUrl = await readAsDataUrl(blob);
+      if (selection !== fileSelection.current) return;
+      setImageUrl(dataUrl);
+      setUploadNote(
+        compressed
+          ? `Image optimized: ${formatFileSize(file.size)} -> ${formatFileSize(blob.size)}`
+          : "Image kept at original size because compression would not reduce it."
+      );
+      window.clearTimeout(uploadNoteTimer.current);
+      uploadNoteTimer.current = window.setTimeout(() => setUploadNote(""), 5000);
+    } catch (readError) {
+      if (selection === fileSelection.current) {
+        console.error("Unable to process the selected image.", readError);
+        setError("Unable to read this image. Please try another file.");
+      }
+    } finally {
+      if (selection === fileSelection.current) setProcessingImage(false);
+    }
   }
 
   async function handleSubmit(e) {
@@ -201,6 +267,16 @@ function CreatePin({ onPinCreated, darkMode }) {
               >
                 Max size: 7 MB (JPG, PNG, WEBP)
               </p>
+              {processingImage && (
+                <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                  Optimizing image…
+                </p>
+              )}
+              {uploadNote && !processingImage && (
+                <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400" role="status">
+                  {uploadNote}
+                </p>
+              )}
             </div>
           )}
 
@@ -229,9 +305,10 @@ function CreatePin({ onPinCreated, darkMode }) {
 
           <button
             type="submit"
+            disabled={processingImage}
             className="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
           >
-            Publish Pin
+            {processingImage ? "Optimizing image…" : "Publish Pin"}
           </button>
         </form>
       </div>

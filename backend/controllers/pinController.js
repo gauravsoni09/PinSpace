@@ -2,14 +2,13 @@ const Pin = require('../models/pin');
 const mongoose = require('mongoose');
 const { timingSafeEqual } = require('crypto');
 
-const getAdminPassword = () => process.env.ADMIN_PASSWORD || 'admin@4653';
-
 const isAdminPasswordValid = (password) => {
-  if (typeof password !== 'string') {
+  const expectedPassword = process.env.ADMIN_PASSWORD;
+  if (typeof password !== 'string' || !expectedPassword) {
     return false;
   }
 
-  const expected = Buffer.from(getAdminPassword());
+  const expected = Buffer.from(expectedPassword);
   const provided = Buffer.from(password);
   return expected.length === provided.length && timingSafeEqual(expected, provided);
 };

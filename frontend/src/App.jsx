@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Routes, Route, Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
@@ -11,6 +11,7 @@ import { ToastProvider } from "./components/Toast";
 import { useToast } from "./components/useToast";
 import API_URL from "./services/api";
 import { getLocalStorageItem } from "./services/storage";
+import hashtags from "./data/hashtags";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -63,7 +64,15 @@ const FALLBACK_IMG =
   );
 
 async function downloadImage(pin) {
-  const safeName = (pin.title || "pinspace-image").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const safeName =
+    (pin.title || "pinspace-image")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "pinspace-image";
+  const extensionFor = (type) => {
+    const extension = (type || "").split("/")[1]?.toLowerCase().replace("jpeg", "jpg");
+    return ["jpg", "png", "webp", "gif", "avif", "bmp"].includes(extension) ? extension : "jpg";
+  };
   const trigger = (href, name) => {
     const a = document.createElement("a");
     a.href = href;
@@ -72,20 +81,22 @@ async function downloadImage(pin) {
     a.click();
     document.body.removeChild(a);
   };
-  if (pin.imageUrl.startsWith("data:image/")) {
-    const m = pin.imageUrl.match(/^data:image\/([a-zA-Z0-9+]+);/);
-    trigger(pin.imageUrl, `${safeName}.${m ? m[1].replace("jpeg", "jpg") : "png"}`);
+  const imageUrl = pin.imageUrl || "";
+  if (imageUrl.startsWith("data:image/")) {
+    const m = imageUrl.match(/^data:image\/([^;,]+)[;,]/i);
+    trigger(imageUrl, `${safeName}.${extensionFor(m ? `image/${m[1]}` : "")}`);
     return true;
   }
   try {
-    const res = await fetch(pin.imageUrl);
+    const res = await fetch(imageUrl);
+    if (!res.ok) throw new Error("Unable to download image");
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
-    trigger(url, `${safeName}.${blob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg"}`);
-    URL.revokeObjectURL(url);
+    trigger(url, `${safeName}.${extensionFor(blob.type)}`);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   } catch {
-    window.open(pin.imageUrl, "_blank", "noopener,noreferrer");
+    if (imageUrl) window.open(imageUrl, "_blank", "noopener,noreferrer");
     return false;
   }
 }
@@ -101,10 +112,32 @@ function Avatar({ name, className = "size-8 text-sm" }) {
   );
 }
 
+function LinkedDescription({ text, onHashtagClick, className = "" }) {
+  if (!text) return null;
+  return (
+    <p className={className}>
+      {text.split(/(#[\p{L}\p{N}_]+)/gu).map((part, index) =>
+        /^#[\p{L}\p{N}_]+$/u.test(part) ? (
+          <button
+            key={`${part}-${index}`}
+            type="button"
+            onClick={() => onHashtagClick(part)}
+            className="font-medium text-red-600 hover:underline dark:text-red-400"
+          >
+            {part}
+          </button>
+        ) : (
+          <span key={index}>{part}</span>
+        )
+      )}
+    </p>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Pin card + skeleton                                                 */
 /* ------------------------------------------------------------------ */
-function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, onDelete }) {
+function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, onDelete, onHashtagClick }) {
   const [loaded, setLoaded] = useState(false);
   const owner = getOwnerName(pin);
 
@@ -165,6 +198,13 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
       <div className="flex items-start justify-between gap-3 px-1 pt-2.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{pin.title}</h2>
+          {pin.description && (
+            <LinkedDescription
+              text={pin.description}
+              onHashtagClick={onHashtagClick}
+              className="mt-1 line-clamp-2 break-words text-xs text-zinc-600 dark:text-zinc-400"
+            />
+          )}
           {(owner || pin.edited) && (
             <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
               {owner && `by ${owner}`}
@@ -197,7 +237,7 @@ function SkeletonGrid() {
 function PinModal({
   pin, user, liked, likeCount, comments, isAuthor, deleting, canDeleteComment,
   onClose, onPrev, onNext, onLike, onDeletePin, onUpdatePin, onAddComment, onDeleteComment, onTogglePinComment,
-  onToast,
+  onToast, onHashtagClick,
 }) {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
@@ -324,7 +364,7 @@ function PinModal({
                 {copied ? "✅ Copied" : "🔗 Share"}
               </button>
               <button onClick={handleDownload} className={btnNeutral}>
-                ⬇️ Save
+                ⬇️ Download
               </button>
             </div>
             <button
@@ -394,9 +434,11 @@ function PinModal({
               </p>
             )}
             {!isEditing && pin.description && (
-              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-                {pin.description}
-              </p>
+              <LinkedDescription
+                text={pin.description}
+                onHashtagClick={onHashtagClick}
+                className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700 dark:text-zinc-300"
+              />
             )}
 
             {isAuthor && (
@@ -564,12 +606,95 @@ function Home({
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("newest");
   const [slow, setSlow] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [highlightedSuggestion, setHighlightedSuggestion] = useState(-1);
+  const searchWrapperRef = useRef(null);
+  const resultsRef = useRef(null);
 
   useEffect(() => {
     if (!loading) return undefined;
-    const t = setTimeout(() => setSlow(true), 4000);
+    const t = setTimeout(() => setSlow(true), 3000);
     return () => clearTimeout(t);
   }, [loading]);
+
+  const suggestions = useMemo(() => {
+    const candidates = [...hashtags];
+    pins.forEach((pin) => {
+      if (pin.title?.trim()) candidates.push(pin.title.trim());
+      const text = `${pin.title || ""} ${pin.description || ""}`;
+      candidates.push(...(text.match(/#[\p{L}\p{N}_]+/gu) || []));
+    });
+
+    const seen = new Set();
+    const unique = candidates.filter((candidate) => {
+      const normalized = candidate.toLowerCase();
+      if (seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    });
+    const q = query.trim().toLowerCase();
+    if (!q) return unique.slice(0, 8);
+    return unique
+      .filter((candidate) => candidate.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const aPrefix = a.toLowerCase().startsWith(q);
+        const bPrefix = b.toLowerCase().startsWith(q);
+        return Number(bPrefix) - Number(aPrefix);
+      })
+      .slice(0, 8);
+  }, [pins, query]);
+
+  useEffect(() => {
+    if (!suggestionsOpen) return undefined;
+    const dismissOutside = (event) => {
+      if (!searchWrapperRef.current?.contains(event.target)) setSuggestionsOpen(false);
+    };
+    const dismissEscape = (event) => {
+      if (event.key === "Escape") setSuggestionsOpen(false);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissEscape);
+    };
+  }, [suggestionsOpen]);
+
+  function chooseSuggestion(value) {
+    setQuery(value);
+    setSuggestionsOpen(false);
+    setHighlightedSuggestion(-1);
+  }
+
+  function searchForHashtag(tag) {
+    setQuery(tag);
+    setSuggestionsOpen(false);
+    setHighlightedSuggestion(-1);
+    setSearchParams({});
+    window.requestAnimationFrame(() => {
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function handleSearchKeyDown(event) {
+    if (event.key === "Escape") {
+      setSuggestionsOpen(false);
+      setHighlightedSuggestion(-1);
+    } else if (event.key === "ArrowDown" && suggestions.length) {
+      event.preventDefault();
+      setSuggestionsOpen(true);
+      setHighlightedSuggestion((current) => (current + 1) % suggestions.length);
+    } else if (event.key === "ArrowUp" && suggestions.length) {
+      event.preventDefault();
+      setSuggestionsOpen(true);
+      setHighlightedSuggestion((current) =>
+        current <= 0 ? suggestions.length - 1 : current - 1
+      );
+    } else if (event.key === "Enter" && highlightedSuggestion >= 0) {
+      event.preventDefault();
+      chooseSuggestion(suggestions[highlightedSuggestion]);
+    }
+  }
 
   const likeId = getLikeId(user);
   const likesOf = (pin) =>
@@ -615,14 +740,23 @@ function Home({
         <p className="mt-3 text-base text-zinc-600 dark:text-zinc-400">
           Browse images shared by the community, or add your own.
         </p>
-        <div className="relative mt-6">
+        <div className="relative mt-6" ref={searchWrapperRef}>
           <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setSuggestionsOpen(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setHighlightedSuggestion(-1);
+              setSuggestionsOpen(true);
+            }}
+            onKeyDown={handleSearchKeyDown}
             placeholder="Search by title or description"
             aria-label="Search pins"
+            aria-autocomplete="list"
+            aria-expanded={suggestionsOpen && suggestions.length > 0}
+            aria-controls="pin-search-recommendations"
             className="w-full rounded-full border border-zinc-300 bg-white py-3.5 pl-12 pr-12 text-base text-zinc-900 shadow-sm transition placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {query && (
@@ -633,6 +767,32 @@ function Home({
             >
               ✕
             </button>
+          )}
+          {suggestionsOpen && suggestions.length > 0 && (
+            <ul
+              id="pin-search-recommendations"
+              role="listbox"
+              className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 text-left shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+            >
+              {suggestions.map((suggestion, index) => (
+                <li key={`${suggestion.toLowerCase()}-${index}`}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={highlightedSuggestion === index}
+                    onMouseEnter={() => setHighlightedSuggestion(index)}
+                    onClick={() => chooseSuggestion(suggestion)}
+                    className={`w-full rounded-xl px-3.5 py-2.5 text-left text-sm transition ${
+                      highlightedSuggestion === index
+                        ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-white"
+                        : "text-zinc-700 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-800/70"
+                    }`}
+                  >
+                    {suggestion}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </section>
@@ -674,13 +834,13 @@ function Home({
         </div>
       )}
 
-      <div className="mt-6">
+      <div ref={resultsRef} className="mt-6 scroll-mt-24">
         {loading ? (
           <>
             <SkeletonGrid />
             {slow && (
               <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                Still loading. The server may be waking up, this can take up to a minute.
+                Waking up server (can take ~30s on free tier)...
               </p>
             )}
           </>
@@ -750,6 +910,7 @@ function Home({
                 onOpen={open}
                 onLike={onToggleLike}
                 onDelete={onRequestDelete}
+                onHashtagClick={searchForHashtag}
               />
             ))}
           </div>
@@ -779,6 +940,7 @@ function Home({
           onDeleteComment={onDeleteComment}
           onTogglePinComment={onTogglePinComment}
           onToast={onToast}
+          onHashtagClick={searchForHashtag}
         />
       )}
     </main>

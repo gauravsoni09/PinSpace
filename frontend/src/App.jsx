@@ -1085,6 +1085,23 @@ function AppShell() {
   }, [fetchNotifications, user]);
 
   useEffect(() => {
+    if (!user) return undefined;
+
+    const refreshVisibleNotifications = () => {
+      if (document.visibilityState === "visible") fetchNotifications();
+    };
+    const intervalId = window.setInterval(refreshVisibleNotifications, 10000);
+    window.addEventListener("focus", refreshVisibleNotifications);
+    document.addEventListener("visibilitychange", refreshVisibleNotifications);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshVisibleNotifications);
+      document.removeEventListener("visibilitychange", refreshVisibleNotifications);
+    };
+  }, [fetchNotifications, user]);
+
+  useEffect(() => {
     if (!notificationsOpen) return undefined;
     const dismissOutside = (event) => {
       if (!notificationMenuRef.current?.contains(event.target)) setNotificationsOpen(false);
@@ -1480,7 +1497,7 @@ function AppShell() {
                       role="dialog"
                       aria-label="Notifications"
                       style={{ "--notification-menu-top": `${notificationMenuTop}px` }}
-                      className="fixed left-4 right-4 top-var(--notification-menu-top) z-70 mt-0 w-auto max-w-none overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-96 sm:max-w-sm"
+                      className="fixed left-4 right-4 top-(--notification-menu-top) z-70 mt-0 w-auto max-w-none overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-96 sm:max-w-sm"
                     >
                       <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 dark:border-zinc-800">
                         <div className="min-w-0">

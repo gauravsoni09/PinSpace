@@ -998,6 +998,7 @@ function AppShell() {
   const [notificationMenuTop, setNotificationMenuTop] = useState(64);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [markingNotificationsRead, setMarkingNotificationsRead] = useState(false);
+  const [deletingNotificationId, setDeletingNotificationId] = useState(null);
   const [notificationError, setNotificationError] = useState("");
 
   const [user, setUser] = useState(() => read("user", null));
@@ -1170,6 +1171,43 @@ function AppShell() {
       setNotificationError(error.message || "Couldn't mark notifications as read.");
     } finally {
       setMarkingNotificationsRead(false);
+    }
+  }
+
+  async function deleteNotification(notification) {
+    const token = getLocalStorageItem("token");
+    if (!token) {
+      toast("Your session expired. Log in again.", "error");
+      return;
+    }
+
+    setDeletingNotificationId(notification._id);
+    notificationRequestRef.current += 1;
+    try {
+      const res = await fetch(
+        `${API_URL}/api/notifications/${encodeURIComponent(notification._id)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't delete notification.");
+
+      notificationRequestRef.current += 1;
+      setNotifications((current) =>
+        current.filter((item) => item._id !== notification._id)
+      );
+      setUnreadCount(
+        Number.isFinite(Number(data.unreadCount))
+          ? Number(data.unreadCount)
+          : Math.max(0, unreadCount - (notification.isRead ? 0 : 1))
+      );
+      toast("Notification moved to your profile history", "success");
+    } catch (error) {
+      toast(error.message || "Couldn't delete notification.", "error");
+    } finally {
+      setDeletingNotificationId(null);
     }
   }
 
@@ -1546,11 +1584,11 @@ function AppShell() {
                               const pinTitle = notification.pin?.title || "a pin";
                               const isComment = notification.type === "comment";
                               return (
-                                <li key={notification._id}>
+                                <li key={notification._id} className="flex items-start gap-1">
                                   <button
                                     type="button"
                                     onClick={() => openNotification(notification)}
-                                    className={`flex w-full items-start gap-3 rounded-xl p-3 text-left transition hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 ${
+                                    className={`flex min-w-0 flex-1 items-start gap-3 rounded-xl p-3 text-left transition hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 ${
                                       notification.isRead
                                         ? "text-zinc-600 dark:text-zinc-400"
                                         : "bg-red-50/70 text-zinc-800 ring-1 ring-red-100/80 dark:bg-red-950/25 dark:text-zinc-200 dark:ring-red-900/40"
@@ -1577,6 +1615,25 @@ function AppShell() {
                                         className="size-11 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-800"
                                       />
                                     )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteNotification(notification)}
+                                    disabled={Boolean(deletingNotificationId)}
+                                    aria-label={`Delete notification from ${actorName}`}
+                                    title="Move to profile history"
+                                    className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-wait disabled:opacity-50 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                  >
+                                    <svg
+                                      aria-hidden="true"
+                                      className="size-4"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="1.8"
+                                    >
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m5 4v6m4-6v6" />
+                                    </svg>
                                   </button>
                                 </li>
                               );

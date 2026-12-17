@@ -88,7 +88,7 @@ const toggleLike = async (req, res) => {
         await Notification.updateOne(
           { recipient: ownerId, actor: userId, pin: pin._id, type: 'like' },
           {
-            $set: { isRead: false },
+            $set: { isRead: false, deletedAt: null, purgeAt: null },
             $setOnInsert: { recipient: ownerId, actor: userId, pin: pin._id, type: 'like' },
           },
           { upsert: true }

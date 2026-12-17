@@ -13,6 +13,9 @@ function Profile({ onAccountDeleted, onNameUpdated }) {
   const [nameInput, setNameInput] = useState("");
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [profileError, setProfileError] = useState("");
+  const [deletedNotifications, setDeletedNotifications] = useState([]);
+  const [loadingDeletedNotifications, setLoadingDeletedNotifications] = useState(true);
+  const [deletedNotificationsError, setDeletedNotificationsError] = useState("");
   const [nameError, setNameError] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -27,6 +30,38 @@ function Profile({ onAccountDeleted, onNameUpdated }) {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
+
+  useEffect(() => {
+    let active = true;
+    const token = getLocalStorageItem("token");
+
+    fetch(`${API_URL}/api/notifications/deleted`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Couldn't load deleted notifications.");
+        if (active) {
+          setDeletedNotifications(
+            Array.isArray(data.notifications) ? data.notifications : []
+          );
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setDeletedNotificationsError(
+            error.message || "Couldn't load deleted notifications."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingDeletedNotifications(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -339,6 +374,61 @@ function Profile({ onAccountDeleted, onNameUpdated }) {
                 {savingPassword ? "Updating…" : "Update password"}
               </Button>
             </form>
+          </section>
+
+          <section className={`${panelClass} p-6 sm:p-8`}>
+            <h2 className="text-lg font-bold">Deleted notifications</h2>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              Deleted notifications and notifications older than 30 days are kept here for 30 days,
+              then removed automatically.
+            </p>
+            {loadingDeletedNotifications ? (
+              <p className="mt-5 text-sm text-zinc-500 dark:text-zinc-400" role="status">
+                Loading deleted notifications…
+              </p>
+            ) : deletedNotificationsError ? (
+              <div className="mt-5"><Alert>{deletedNotificationsError}</Alert></div>
+            ) : deletedNotifications.length === 0 ? (
+              <p className="mt-5 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-500 dark:bg-zinc-800/70 dark:text-zinc-400">
+                No deleted notifications.
+              </p>
+            ) : (
+              <ul className="mt-5 divide-y divide-zinc-100 dark:divide-zinc-800">
+                {deletedNotifications.map((notification) => {
+                  const actorName =
+                    notification.actor?.name || notification.actor?.username || "Someone";
+                  const pinTitle = notification.pin?.title || "a pin";
+                  const isComment = notification.type === "comment";
+                  const archivedDate = new Date(notification.deletedAt).toLocaleDateString();
+
+                  return (
+                    <li key={notification._id} className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                        {actorName.charAt(0).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm leading-5 text-zinc-700 dark:text-zinc-300">
+                          <strong className="font-semibold text-zinc-950 dark:text-white">{actorName}</strong>
+                          {isComment ? " commented on " : " liked your pin "}
+                          <strong className="font-semibold text-zinc-950 dark:text-white">{pinTitle}</strong>
+                          {isComment && notification.commentText ? `: ${notification.commentText}` : ""}
+                        </p>
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          Moved to history {archivedDate}
+                        </p>
+                      </div>
+                      {notification.pin?.imageUrl && (
+                        <img
+                          src={notification.pin.imageUrl}
+                          alt=""
+                          className="size-11 shrink-0 rounded-lg bg-zinc-100 object-cover dark:bg-zinc-800"
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
 
           <section className="rounded-2xl border border-red-200 bg-red-50/70 p-6 shadow-sm transition-colors duration-300 dark:border-red-900/70 dark:bg-red-950/20 sm:p-8">

@@ -995,6 +995,7 @@ function AppShell() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationMenuTop, setNotificationMenuTop] = useState(64);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [markingNotificationsRead, setMarkingNotificationsRead] = useState(false);
   const [notificationError, setNotificationError] = useState("");
@@ -1157,6 +1158,36 @@ function AppShell() {
 
   function openNotification(notification) {
     setNotificationsOpen(false);
+    if (!notification.isRead) {
+      const notificationId = notification._id;
+      const token = getLocalStorageItem("token");
+      notificationRequestRef.current += 1;
+      setNotifications((current) =>
+        current.map((item) =>
+          item._id === notificationId ? { ...item, isRead: true } : item
+        )
+      );
+      setUnreadCount((current) => Math.max(0, current - 1));
+
+      fetch(`${API_URL}/api/notifications/${encodeURIComponent(notificationId)}/read`, {
+        method: "PUT",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || "Couldn't mark notification as read.");
+        })
+        .catch((error) => {
+          setNotifications((current) =>
+            current.map((item) =>
+              item._id === notificationId ? { ...item, isRead: false } : item
+            )
+          );
+          setUnreadCount((current) => current + 1);
+          setNotificationError(error.message || "Couldn't mark notification as read.");
+          toast(error.message || "Couldn't mark notification as read.", "error");
+        });
+    }
     const pinId = notification.pin?._id;
     if (pinId) navigate(`/?pin=${encodeURIComponent(pinId)}`);
   }
@@ -1413,7 +1444,12 @@ function AppShell() {
                     onClick={() => {
                       const opening = !notificationsOpen;
                       setNotificationsOpen(opening);
-                      if (opening) fetchNotifications();
+                      if (opening) {
+                        setNotificationMenuTop(
+                          (notificationMenuRef.current?.getBoundingClientRect().bottom ?? 64) + 12
+                        );
+                        fetchNotifications();
+                      }
                     }}
                     aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
                     aria-haspopup="dialog"
@@ -1443,7 +1479,8 @@ function AppShell() {
                     <section
                       role="dialog"
                       aria-label="Notifications"
-                      className="absolute right-0 top-full z-70 mt-3 w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:w-96"
+                      style={{ "--notification-menu-top": `${notificationMenuTop}px` }}
+                      className="fixed left-4 right-4 top-var(--notification-menu-top) z-70 mt-0 w-auto max-w-none overflow-hidden rounded-2xl border border-zinc-200/90 bg-white/95 shadow-2xl shadow-zinc-950/15 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95 dark:shadow-black/40 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-96 sm:max-w-sm"
                     >
                       <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 dark:border-zinc-800">
                         <div className="min-w-0">

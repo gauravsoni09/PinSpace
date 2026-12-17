@@ -1,5 +1,18 @@
 const Pin = require('../models/pin');
 const mongoose = require('mongoose');
+const { timingSafeEqual } = require('crypto');
+
+const getAdminPassword = () => process.env.ADMIN_PASSWORD || 'admin@4653';
+
+const isAdminPasswordValid = (password) => {
+  if (typeof password !== 'string') {
+    return false;
+  }
+
+  const expected = Buffer.from(getAdminPassword());
+  const provided = Buffer.from(password);
+  return expected.length === provided.length && timingSafeEqual(expected, provided);
+};
 
 const createPin = async (req, res) => {
     try {const {title, description, imageUrl} = req.body;
@@ -28,6 +41,62 @@ const getAllPins = async (req, res) => {
     res.status(500).json({message: error.message});
   }
 }
+
+const toggleLike = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: 'Pin not found' });
+    }
+
+    const pin = await Pin.findById(req.params.id);
+    if (!pin) {
+      return res.status(404).json({ message: 'Pin not found' });
+    }
+
+    const userId = String(req.user?._id || req.user?.id || req.user);
+    const likeIndex = pin.likes.findIndex((like) => String(like) === userId);
+    if (likeIndex === -1) {
+      pin.likes.push(userId);
+    } else {
+      pin.likes.splice(likeIndex, 1);
+    }
+
+    await pin.save();
+    const likes = [...pin.likes];
+    return res.status(200).json({ likes, likeCount: likes.length });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const verifyAdmin = (req, res) => {
+  if (!isAdminPasswordValid(req.body?.password)) {
+    return res.status(401).json({ message: 'Invalid admin password' });
+  }
+  return res.status(200).json({ message: 'Admin password verified' });
+};
+
+const deletePinAsAdmin = async (req, res) => {
+  if (!isAdminPasswordValid(req.get('x-admin-password'))) {
+    return res.status(401).json({ message: 'Invalid admin password' });
+  }
+
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: 'Pin not found' });
+    }
+
+    const pin = await Pin.findById(req.params.id);
+    if (!pin) {
+      return res.status(404).json({ message: 'Pin not found' });
+    }
+
+    await pin.deleteOne();
+    return res.status(200).json({ message: 'Pin deleted by admin', id: pin._id });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
 
 const deletePin = async (req, res) => {
   try {
@@ -105,4 +174,12 @@ const updatePin = async (req, res) => {
   }
 };
 
-module.exports = { createPin, getAllPins, deletePin, updatePin };
+module.exports = {
+  createPin,
+  getAllPins,
+  toggleLike,
+  verifyAdmin,
+  deletePinAsAdmin,
+  deletePin,
+  updatePin,
+};

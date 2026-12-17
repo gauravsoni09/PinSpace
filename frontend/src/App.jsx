@@ -5,6 +5,7 @@ import Login from "./pages/Login";
 import CreatePin from "./pages/CreatePin";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import Admin from "./pages/Admin";
 import { ToastProvider } from "./components/Toast";
 import { useToast } from "./components/useToast";
 import API_URL from "./services/api";
@@ -151,11 +152,11 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
             onClick={() => onLike(pin._id)}
             aria-pressed={liked}
             title={liked ? "Unlike" : "Like"}
-            className={`flex size-9 items-center justify-center rounded-full text-base shadow-md backdrop-blur transition ${
+            className={`flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold shadow-md backdrop-blur transition ${
               liked ? "bg-red-600" : "bg-white/90 hover:bg-white"
             }`}
           >
-            {liked ? "❤️" : "🤍"}
+              {liked ? "❤️" : "🤍"} <span>{likeCount}</span>
           </button>
         </div>
       </div>
@@ -170,9 +171,6 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
             </p>
           )}
         </div>
-        {likeCount > 0 && (
-          <span className="shrink-0 text-xs font-medium text-zinc-500 dark:text-zinc-400">❤️ {likeCount}</span>
-        )}
       </div>
     </article>
   );
@@ -319,7 +317,7 @@ function PinModal({
                 aria-pressed={liked}
                 className={`${btnNeutral} ${liked ? "bg-red-600! text-white! hover:bg-red-700!" : ""}`}
               >
-                {liked ? "❤️" : "🤍"} {likeCount > 0 ? likeCount : "Like"}
+                {liked ? "❤️" : "🤍"} {likeCount}
               </button>
               <button onClick={handleShare} className={btnNeutral}>
                 {copied ? "✅ Copied" : "🔗 Share"}
@@ -557,7 +555,7 @@ const secondaryBtn =
   "inline-flex items-center justify-center rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 
 function Home({
-  pins, loading, error, onRetry, user, likedPins, comments, isPinAuthor, deletingPinId,
+  pins, loading, error, onRetry, user, comments, isPinAuthor, deletingPinId,
   onRequestDelete, onUpdatePin, onToggleLike, onAddComment, onDeleteComment, onTogglePinComment, onToast,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -573,21 +571,24 @@ function Home({
   }, [loading]);
 
   const likeId = getLikeId(user);
-  const likesOf = (id) => (Array.isArray(likedPins[id]) ? likedPins[id] : []);
+  const likesOf = (pin) =>
+    Array.isArray(pin?.likes)
+      ? pin.likes.map((like) => String(typeof like === "object" ? like._id || like.id : like))
+      : [];
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = pins.filter((p) => {
       if (q && !`${p.title || ""} ${p.description || ""}`.toLowerCase().includes(q)) return false;
-      if (filter === "liked") return likeId && likesOf(p._id).includes(likeId);
+      if (filter === "liked") return likeId && likesOf(p).includes(String(likeId));
       if (filter === "mine") return isPinAuthor(p);
       return true;
     });
     if (sort === "oldest") list = [...list].reverse();
-    if (sort === "liked") list = [...list].sort((a, b) => likesOf(b._id).length - likesOf(a._id).length);
+    if (sort === "liked") list = [...list].sort((a, b) => likesOf(b).length - likesOf(a).length);
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pins, query, filter, sort, likedPins, user]);
+  }, [pins, query, filter, sort, user]);
 
   const selectedId = searchParams.get("pin");
   const selectedPin = selectedId ? pins.find((p) => p._id === selectedId) : null;
@@ -741,8 +742,8 @@ function Home({
               <PinCard
                 key={pin._id}
                 pin={pin}
-                likeCount={likesOf(pin._id).length}
-                liked={!!likeId && likesOf(pin._id).includes(likeId)}
+                likeCount={pin.likeCount ?? pin.likes?.length ?? 0}
+                liked={!!likeId && likesOf(pin).includes(String(likeId))}
                 canDelete={isPinAuthor(pin)}
                 deleting={deletingPinId === pin._id}
                 onOpen={open}
@@ -759,8 +760,8 @@ function Home({
           key={selectedPin._id}
           pin={selectedPin}
           user={user}
-          liked={!!likeId && likesOf(selectedPin._id).includes(likeId)}
-          likeCount={likesOf(selectedPin._id).length}
+          liked={!!likeId && likesOf(selectedPin).includes(String(likeId))}
+          likeCount={selectedPin.likeCount ?? selectedPin.likes?.length ?? 0}
           comments={sortedComments}
           isAuthor={isPinAuthor(selectedPin)}
           deleting={deletingPinId === selectedPin._id}
@@ -798,7 +799,6 @@ function AppShell() {
   const [deletingPinId, setDeletingPinId] = useState(null);
 
   const [user, setUser] = useState(() => read("user", null));
-  const [likedPins, setLikedPins] = useState(() => read("pinspace_likes", {}));
   const [comments, setComments] = useState(() => read("pinspace_comments", {}));
   const [darkMode, setDarkMode] = useState(() => {
     const saved = getLocalStorageItem("pinspace_dark");
@@ -836,7 +836,6 @@ function AppShell() {
     document.documentElement.classList.toggle("dark", darkMode);
     write("pinspace_dark", String(darkMode));
   }, [darkMode]);
-  useEffect(() => write("pinspace_likes", likedPins), [likedPins]);
   useEffect(() => write("pinspace_comments", comments), [comments]);
 
   const closePinModal = () => setSearchParams({});
@@ -897,11 +896,50 @@ function AppShell() {
 
   function toggleLike(pinId) {
     if (!user) return toast("Log in to like pins", "error");
-    const id = getLikeId(user);
-    setLikedPins((prev) => {
-      const cur = Array.isArray(prev[pinId]) ? prev[pinId] : [];
-      return { ...prev, [pinId]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
-    });
+    const token = getLocalStorageItem("token");
+    const pin = pins.find((item) => item._id === pinId);
+    if (!token || !pin) {
+      toast("Your session expired. Log in again.", "error");
+      return;
+    }
+
+    const previousLikes = Array.isArray(pin.likes) ? pin.likes : [];
+    const userId = String(getLikeId(user));
+    const alreadyLiked = previousLikes.some((like) => String(typeof like === "object" ? like._id || like.id : like) === userId);
+    const optimisticLikes = alreadyLiked
+      ? previousLikes.filter((like) => String(typeof like === "object" ? like._id || like.id : like) !== userId)
+      : [...previousLikes, userId];
+
+    setPins((current) =>
+      current.map((item) =>
+        item._id === pinId ? { ...item, likes: optimisticLikes, likeCount: optimisticLikes.length } : item
+      )
+    );
+
+    fetch(`${API_URL}/api/pins/${pinId}/like`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || "Failed to update like");
+        setPins((current) =>
+          current.map((item) =>
+            item._id === pinId ? { ...item, likes: data.likes, likeCount: data.likeCount } : item
+          )
+        );
+      })
+      .catch((error) => {
+        console.error(error);
+        setPins((current) =>
+          current.map((item) =>
+            item._id === pinId
+              ? { ...item, likes: previousLikes, likeCount: previousLikes.length }
+              : item
+          )
+        );
+        toast(error.message || "Couldn't update the like. Please try again.", "error");
+      });
   }
 
   function addComment(pinId, text) {
@@ -1035,7 +1073,6 @@ function AppShell() {
                 error={error}
                 onRetry={retryFetchPins}
                 user={user}
-                likedPins={likedPins}
                 comments={comments}
                 isPinAuthor={isPinAuthor}
                 deletingPinId={deletingPinId}
@@ -1053,6 +1090,7 @@ function AppShell() {
           <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login setUser={setUser} />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
+          <Route path="/admin" element={<Admin />} />
           <Route
             path="/create"
             element={

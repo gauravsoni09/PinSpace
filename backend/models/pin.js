@@ -42,8 +42,16 @@ const pinSchema = new mongoose.Schema(
             },
         ],
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+        toJSON: { virtuals: true },
+        toObject: { virtuals: true },
+    }
 );
+
+pinSchema.virtual('likeCount').get(function () {
+    return this.likes?.length ?? 0;
+});
 
 // 3. Model ko export karo
 module.exports = mongoose.model('Pin', pinSchema);

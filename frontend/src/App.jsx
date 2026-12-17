@@ -6,6 +6,7 @@ import CreatePin from "./pages/CreatePin";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import Admin from "./pages/Admin";
+import HashtagAutocompleteTextarea from "./components/HashtagAutocompleteTextarea";
 import { ToastProvider } from "./components/Toast";
 import { useToast } from "./components/useToast";
 import API_URL from "./services/api";
@@ -357,13 +358,13 @@ function PinModal({
                   <label htmlFor="edit-pin-description" className="mb-1.5 mt-3 block text-sm font-medium">
                     Description
                   </label>
-                  <textarea
+                  <HashtagAutocompleteTextarea
                     id="edit-pin-description"
                     value={editDescription}
                     maxLength={500}
                     rows={4}
                     disabled={saving}
-                    onChange={(e) => setEditDescription(e.target.value)}
+                    onChange={setEditDescription}
                     className="w-full resize-y rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
                   />
                   <p className="mt-1 text-right text-xs text-zinc-500 dark:text-zinc-400">

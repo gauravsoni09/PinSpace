@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API_URL from "../services/api";
 import { getLocalStorageItem } from "../services/storage";
+import HashtagAutocompleteTextarea from "../components/HashtagAutocompleteTextarea";
 
 function CreatePin({ onPinCreated, darkMode }) {
   const [title, setTitle] = useState("");
@@ -116,10 +117,10 @@ function CreatePin({ onPinCreated, darkMode }) {
             }`}
           />
 
-          <textarea
+          <HashtagAutocompleteTextarea
             placeholder="Description"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={setDescription}
             rows="3"
             className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
               darkMode

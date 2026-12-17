@@ -20,8 +20,8 @@ export function ToastProvider({ children }) {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-[100] max-w-sm animate-toast-in rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${
-            toast.type === "error" ? "bg-red-600" : "bg-zinc-900 dark:bg-zinc-700"
+          className={`fixed bottom-4 left-4 right-4 z-[100] mx-auto max-w-sm animate-toast-in rounded-2xl border border-white/10 px-4 py-3 text-sm font-medium text-white shadow-2xl backdrop-blur-xl sm:bottom-5 sm:left-auto sm:right-5 sm:mx-0 ${
+            toast.type === "error" ? "bg-red-600/95" : "bg-zinc-950/95 dark:bg-zinc-800/95"
           }`}
         >
           {toast.message}

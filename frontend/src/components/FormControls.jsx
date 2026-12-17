@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 const inputClassName =
-  "block min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+  "block min-h-11 w-full rounded-xl border border-zinc-300/90 bg-white px-3.5 py-2.5 text-sm text-zinc-900 shadow-sm shadow-zinc-900/[0.025] placeholder:text-zinc-400 transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-950/70 dark:text-zinc-100 dark:shadow-black/10";
 
 export function Input({ id, label, labelRight, className = "", ...props }) {
   return (
@@ -52,7 +52,7 @@ export function Button({ loading = false, disabled = false, className = "", chil
   return (
     <button
       disabled={loading || disabled}
-      className={`inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-xl bg-linear-to-r from-red-600 to-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-600/15 transition duration-200 hover:-translate-y-0.5 hover:from-red-700 hover:to-rose-700 hover:shadow-lg hover:shadow-red-600/20 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 ${className}`}
       {...props}
     >
       {children}

@@ -28,15 +28,28 @@
 :root.dark { color-scheme: dark; }
 
 html, body, #root { min-height: 100%; }
+html { scroll-behavior: smooth; }
 
 body {
   font-family: var(--font-sans);
   background: #fafafa;
+  background-image:
+    radial-gradient(ellipse 70% 34% at 50% 0%, rgb(244 63 94 / 7%), transparent 72%),
+    linear-gradient(180deg, #fcfcfd 0%, #fafafa 55%, #f8f8fa 100%);
   color: #18181b;
   -webkit-font-smoothing: antialiased;
   transition: background-color 250ms ease, color 250ms ease;
 }
-.dark body { background: #09090b; color: #f4f4f5; }
+.dark body {
+  background: #09090b;
+  background-image:
+    radial-gradient(ellipse 70% 34% at 50% 0%, rgb(127 29 29 / 18%), transparent 72%),
+    linear-gradient(180deg, #101013 0%, #09090b 55%, #09090b 100%);
+  color: #f4f4f5;
+}
+
+::selection { background: rgb(244 63 94 / 20%); }
+a, button { -webkit-tap-highlight-color: transparent; }
 
 /* Visible keyboard focus everywhere */
 :focus-visible {
@@ -63,6 +76,7 @@ body {
 .thin-scroll { scrollbar-width: thin; scrollbar-color: #a1a1aa transparent; }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

@@ -116,7 +116,7 @@ function Admin() {
   }
 
   const panelClass =
-    "rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900";
+    "rounded-3xl border border-zinc-200/80 bg-white/90 shadow-lg shadow-zinc-900/[0.035] ring-1 ring-black/[0.025] dark:border-zinc-800 dark:bg-zinc-900/90 dark:shadow-black/15 dark:ring-white/[0.025]";
   const inputClass =
     "min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100";
 

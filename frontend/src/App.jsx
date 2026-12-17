@@ -143,9 +143,9 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
   const owner = getOwnerName(pin);
 
   return (
-    <article className="group mb-5 break-inside-avoid">
+    <article className="group mb-6 break-inside-avoid transition-transform duration-300 hover:-translate-y-0.5">
       <div
-        className={`relative overflow-hidden rounded-2xl bg-zinc-200 shadow-sm ring-1 ring-black/5 transition duration-300 hover:shadow-xl dark:bg-zinc-800 dark:ring-white/10 ${
+        className={`relative overflow-hidden rounded-[1.4rem] bg-zinc-200 shadow-md shadow-zinc-900/5 ring-1 ring-black/5 transition duration-300 group-hover:shadow-xl dark:bg-zinc-800 dark:ring-white/10 dark:shadow-black/20 ${
           loaded ? "" : "min-h-52"
         }`}
       >
@@ -177,7 +177,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
               onClick={() => onDelete(pin)}
               title="Delete"
               aria-label="Delete pin"
-              className="flex size-9 items-center justify-center rounded-full bg-white/90 text-base text-zinc-900 shadow-md backdrop-blur transition hover:bg-red-600 hover:text-white focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50"
+              className="flex size-9 items-center justify-center rounded-full border border-white/60 bg-white/90 text-base text-zinc-900 shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-red-600 hover:text-white focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50"
             >
               🗑️
             </button>
@@ -188,7 +188,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
             aria-pressed={liked}
             title={liked ? "Unlike" : "Like"}
             className={`flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold shadow-md backdrop-blur transition ${
-              liked ? "bg-red-600 text-white" : "bg-white/90 text-zinc-900 hover:bg-white"
+              liked ? "bg-red-600 text-white" : "border border-white/60 bg-white/90 text-zinc-900 hover:bg-white"
             }`}
           >
               {liked ? "❤️" : "🤍"} <span>{likeCount}</span>
@@ -196,9 +196,9 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
         </div>
       </div>
 
-      <div className="flex items-start justify-between gap-3 px-2 pt-2.5">
+      <div className="flex items-start justify-between gap-3 px-2.5 pt-3">
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{pin.title}</h2>
+          <h2 className="truncate text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">{pin.title}</h2>
           {pin.description && (
             <LinkedDescription
               text={pin.description}
@@ -594,9 +594,9 @@ function EmptyState({ emoji, title, text, action }) {
 }
 
 const primaryBtn =
-  "inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700";
+  "inline-flex min-h-11 items-center justify-center rounded-xl bg-linear-to-r from-red-600 to-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-red-600/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0";
 const secondaryBtn =
-  "inline-flex items-center justify-center rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-sm transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
+  "inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-sm transition hover:-translate-y-0.5 hover:bg-zinc-50 hover:shadow-md active:translate-y-0 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
 
 function Home({
   pins, loading, error, onRetry, user, comments, isPinAuthor, deletingPinId,
@@ -735,14 +735,34 @@ function Home({
   ];
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6">
-      <section className="mx-auto max-w-2xl text-center">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Find something worth saving</h1>
-        <p className="mt-3 text-base text-zinc-600 dark:text-zinc-400">
+    <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
+      <section className="relative isolate mx-auto max-w-4xl rounded-4xl border border-white/80 bg-linear-to-br from-white via-rose-50/70 to-white px-5 py-10 text-center shadow-[0_28px_90px_-55px_rgba(24,24,27,0.3)] ring-1 ring-zinc-900/5 dark:border-zinc-800 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-950 dark:ring-white/5 sm:px-12 sm:py-14">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit]">
+          <div className="absolute -left-20 -top-24 size-64 rounded-full bg-rose-300/25 blur-3xl dark:bg-red-950/40" />
+          <div className="absolute -right-16 -bottom-28 size-72 rounded-full bg-orange-200/30 blur-3xl dark:bg-rose-950/25" />
+        </div>
+        <span className="inline-flex items-center gap-2 rounded-full border border-red-100 bg-white/80 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-red-700 shadow-sm dark:border-red-900/60 dark:bg-zinc-950/70 dark:text-red-300">
+          <span className="size-1.5 rounded-full bg-red-500" />
+          A little inspiration, saved
+        </span>
+        <h1 className="mx-auto mt-5 max-w-3xl text-3xl font-bold tracking-tight text-zinc-950 sm:text-5xl dark:text-white">
+          Find something worth saving
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-zinc-600 dark:text-zinc-400 sm:text-base">
           Browse images shared by the community, or add your own.
         </p>
-        <div className="relative mt-6" ref={searchWrapperRef}>
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
+        <div className="relative mx-auto mt-8 max-w-2xl text-left" ref={searchWrapperRef}>
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-zinc-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+          >
+            <circle cx="10.8" cy="10.8" r="6.8" />
+            <path strokeLinecap="round" d="m16 16 4.2 4.2" />
+          </svg>
           <input
             type="search"
             value={query}
@@ -758,7 +778,7 @@ function Home({
             aria-autocomplete="list"
             aria-expanded={suggestionsOpen && suggestions.length > 0}
             aria-controls="pin-search-recommendations"
-            className="w-full rounded-full border border-zinc-300 bg-white py-3.5 pl-12 pr-12 text-base text-zinc-900 shadow-sm transition placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 [&::-webkit-search-cancel-button]:appearance-none"
+            className="min-h-14 w-full rounded-2xl border border-zinc-200/90 bg-white/95 py-4 pl-12 pr-12 text-sm text-zinc-900 shadow-lg shadow-zinc-900/6 transition placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-950/80 dark:text-zinc-100 dark:shadow-black/20 sm:text-base [&::-webkit-search-cancel-button]:appearance-none"
           />
           {query && (
             <button
@@ -773,7 +793,7 @@ function Home({
             <ul
               id="pin-search-recommendations"
               role="listbox"
-              className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 text-left shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+              className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white/95 p-1.5 text-left shadow-2xl backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95"
             >
               {suggestions.map((suggestion, index) => (
                 <li key={`${suggestion.toLowerCase()}-${index}`}>
@@ -799,8 +819,8 @@ function Home({
       </section>
 
       {!loading && !error && pins.length > 0 && (
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 rounded-full bg-zinc-100 p-1 dark:bg-zinc-900" role="tablist">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-white/75 p-2.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/75 sm:mt-10">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl bg-zinc-100/80 p-1 dark:bg-zinc-950/70" role="tablist">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -809,7 +829,7 @@ function Home({
                 onClick={() => setFilter(t.id)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
                   filter === t.id
-                    ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white"
+                    ? "bg-white text-red-700 shadow-sm ring-1 ring-black/5 dark:bg-zinc-800 dark:text-red-300 dark:ring-white/5"
                     : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 }`}
               >
@@ -825,7 +845,7 @@ function Home({
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               aria-label="Sort by"
-              className="rounded-full border border-zinc-300 bg-white py-1.5 pl-3 pr-8 text-sm font-medium text-zinc-800 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              className="rounded-xl border border-zinc-200 bg-white py-2 pl-3 pr-8 text-sm font-medium text-zinc-800 shadow-sm transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
@@ -835,7 +855,7 @@ function Home({
         </div>
       )}
 
-      <div ref={resultsRef} className="mt-6 scroll-mt-24">
+      <div ref={resultsRef} className="mt-8 scroll-mt-24">
         {loading ? (
           <>
             <SkeletonGrid />
@@ -1195,12 +1215,12 @@ function AppShell() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Navbar */}
-      <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90">
+      <header className="sticky top-0 z-40 border-b border-zinc-200/70 bg-white/85 shadow-[0_8px_24px_-22px_rgba(24,24,27,0.35)] backdrop-blur-xl dark:border-zinc-800/80 dark:bg-zinc-950/85">
         <nav className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:flex-nowrap sm:px-6 sm:py-0">
           <Link
             to="/"
             onClick={closePinModal}
-            className="shrink-0 text-lg font-bold tracking-tight text-red-600 sm:text-xl"
+            className="shrink-0 bg-linear-to-r from-red-600 to-rose-500 bg-clip-text text-lg font-bold tracking-tight text-transparent sm:text-xl"
           >
             PinSpace
           </Link>
@@ -1222,7 +1242,7 @@ function AppShell() {
               <>
                 <Link
                   to="/create"
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 sm:px-4"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-linear-to-r from-red-600 to-rose-600 px-3 py-2 text-sm font-semibold text-white shadow-md shadow-red-600/15 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-red-600/20 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 sm:px-4"
                 >
                   <span>+</span>
                   <span className="hidden sm:inline">Create</span>
@@ -1233,7 +1253,7 @@ function AppShell() {
                   aria-label="Open profile"
                   className="flex size-9 shrink-0 items-center justify-center rounded-full transition hover:ring-2 hover:ring-red-500/30 dark:hover:ring-red-400/30"
                 >
-                  <Avatar name={user.name || user.username} className="size-9 text-sm" />
+                  <Avatar name={user.name || user.username} className="size-9 text-sm shadow-sm ring-2 ring-white dark:ring-zinc-950" />
                 </Link>
                 <button
                   onClick={handleLogout}

@@ -6,7 +6,7 @@ import API_URL from "../services/api";
 import { getLocalStorageItem } from "../services/storage";
 
 const panelClass =
-  "rounded-2xl border border-zinc-200 bg-white shadow-sm transition-colors duration-300 dark:border-zinc-800 dark:bg-zinc-900";
+  "rounded-3xl border border-zinc-200/80 bg-white/90 shadow-lg shadow-zinc-900/[0.035] ring-1 ring-black/[0.025] transition-colors duration-300 dark:border-zinc-800 dark:bg-zinc-900/90 dark:shadow-black/15 dark:ring-white/[0.025]";
 
 function Profile({ onAccountDeleted, onNameUpdated }) {
   const [profile, setProfile] = useState(null);

@@ -151,19 +151,27 @@ function CreatePin({ onPinCreated, darkMode }) {
   return (
     <div
       className={`flex min-h-screen items-center justify-center p-4 ${
-        darkMode ? "bg-zinc-950" : "bg-zinc-100"
+        darkMode
+          ? "bg-linear-to-br from-zinc-950 via-zinc-950 to-red-950/20"
+          : "bg-linear-to-br from-zinc-100 via-white to-rose-50"
       }`}
     >
       <div
-        className={`w-full max-w-md rounded-2xl border p-5 shadow-md sm:p-8 ${
+        className={`w-full max-w-lg rounded-3xl border p-5 shadow-[0_28px_90px_-42px_rgba(24,24,27,0.28)] ring-1 ring-black/5 sm:p-8 ${
           darkMode
-            ? "border-zinc-800 bg-zinc-900 text-zinc-100"
-            : "border-zinc-200 bg-white text-zinc-900"
+            ? "border-zinc-800 bg-zinc-900/95 text-zinc-100 ring-white/5"
+            : "border-white/80 bg-white/90 text-zinc-900"
         }`}
       >
-        <h2 className="text-2xl font-bold text-center mb-6">
+        <p className="mb-2 text-center text-xs font-bold uppercase tracking-[0.18em] text-red-600 dark:text-red-400">
+          Share something good
+        </p>
+        <h2 className="mb-2 text-center text-2xl font-bold tracking-tight">
           Create a New Pin
         </h2>
+        <p className="mb-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
+          Add an image and a few details to share it with the community.
+        </p>
 
         {error && (
           <p role="alert" className={`mb-4 rounded-xl border px-3.5 py-3 text-center text-sm ${
@@ -310,7 +318,7 @@ function CreatePin({ onPinCreated, darkMode }) {
           <button
             type="submit"
             disabled={processingImage}
-            className="min-h-11 w-full rounded-xl bg-red-600 py-2.5 font-semibold text-white transition hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-11 w-full rounded-xl bg-linear-to-r from-red-600 to-rose-600 py-2.5 font-semibold text-white shadow-md shadow-red-600/15 transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
           >
             {processingImage ? "Optimizing image…" : "Publish Pin"}
           </button>

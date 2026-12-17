@@ -1227,7 +1227,9 @@ function AppShell() {
 
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
             {pins.length > 0 && (
-              <span className="hidden text-sm text-zinc-500 dark:text-zinc-400 md:inline">{pins.length} pins</span>
+              <span className="hidden text-sm text-zinc-500 dark:text-zinc-400 md:inline">
+                {pins.length > 99 ? "99+" : pins.length} pins
+              </span>
             )}
             <button
               type="button"

@@ -8,10 +8,13 @@ import { getLocalStorageItem } from "../services/storage";
 const panelClass =
   "rounded-2xl border border-zinc-200 bg-white shadow-sm transition-colors duration-300 dark:border-zinc-800 dark:bg-zinc-900";
 
-function Profile({ onAccountDeleted }) {
+function Profile({ onAccountDeleted, onNameUpdated }) {
   const [profile, setProfile] = useState(null);
+  const [nameInput, setNameInput] = useState("");
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [profileError, setProfileError] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [savingName, setSavingName] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -40,7 +43,10 @@ function Profile({ onAccountDeleted }) {
           }
           throw new Error(data.message || "Couldn't load your profile.");
         }
-        if (active) setProfile(data);
+        if (active) {
+          setProfile(data);
+          setNameInput(data.name || data.username || "");
+        }
       })
       .catch((error) => {
         if (active) setProfileError(error.message || "Couldn't load your profile.");
@@ -53,6 +59,49 @@ function Profile({ onAccountDeleted }) {
       active = false;
     };
   }, [navigate]);
+
+  async function handleNameSubmit(event) {
+    event.preventDefault();
+    setNameError("");
+    const name = nameInput.trim();
+    if (name.length < 2 || name.length > 40) {
+      const message = "Name must be between 2 and 40 characters.";
+      setNameError(message);
+      toast(message, "error");
+      return;
+    }
+
+    setSavingName(true);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/update-name`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getLocalStorageItem("token")}`,
+        },
+        body: JSON.stringify({ name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't update your name.");
+
+      const updatedName = data.name || name;
+      setProfile((current) => ({
+        ...current,
+        name: updatedName,
+        avatarInitial: updatedName.charAt(0).toUpperCase(),
+        remainingNameChanges: data.remainingNameChanges,
+      }));
+      setNameInput(updatedName);
+      onNameUpdated?.(updatedName);
+      toast(data.message || "Name updated successfully", "success");
+    } catch (error) {
+      const message = error.message || "Couldn't update your name.";
+      setNameError(message);
+      toast(message, "error");
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   async function handleChangePassword(event) {
     event.preventDefault();
@@ -190,7 +239,7 @@ function Profile({ onAccountDeleted }) {
                   </span>
                 )}
                 <div className="min-w-0">
-                  <h2 className="truncate text-xl font-bold">{profile.username}</h2>
+                  <h2 className="truncate text-xl font-bold">{profile.name || profile.username}</h2>
                   <p className="mt-1 truncate text-sm text-zinc-600 dark:text-zinc-400">{profile.email}</p>
                   {joinedDate && (
                     <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-500">Joined {joinedDate}</p>
@@ -208,6 +257,36 @@ function Profile({ onAccountDeleted }) {
                 </div>
               </div>
             </div>
+            <form onSubmit={handleNameSubmit} className="mt-6 border-t border-zinc-100 pt-5 dark:border-zinc-800">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
+                  <Input
+                    id="profile-name"
+                    label="Edit name"
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={40}
+                    value={nameInput}
+                    onChange={(event) => setNameInput(event.target.value)}
+                    disabled={savingName || profile.remainingNameChanges === 0}
+                    required
+                  />
+                  <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+                    You can only change your name 2 times a day.{" "}
+                    {profile.remainingNameChanges !== undefined &&
+                      `${profile.remainingNameChanges} changes left today.`}
+                  </p>
+                </div>
+                <Button
+                  type="submit"
+                  loading={savingName}
+                  disabled={profile.remainingNameChanges === 0}
+                >
+                  Save Name
+                </Button>
+              </div>
+              {nameError && <div className="mt-3"><Alert>{nameError}</Alert></div>}
+            </form>
           </section>
 
           <section className={`${panelClass} p-6 sm:p-8`}>

@@ -7,6 +7,7 @@ const {
   forgotPassword,
   resetPassword,
   getProfile,
+  updateName,
   changePassword,
   deleteAccount,
 } = require('../controllers/authController');
@@ -17,6 +18,7 @@ router.post('/login', loginUser);
 router.post('/forgot-password', forgotPassword);
 router.put('/reset-password/:token', resetPassword);
 router.get('/me', protect, getProfile);
+router.put('/update-name', protect, updateName);
 router.put('/change-password', protect, changePassword);
 router.delete('/account', protect, deleteAccount);
 

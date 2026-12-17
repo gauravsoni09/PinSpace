@@ -4,6 +4,14 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 
+const NAME_CHANGE_LIMIT = 2;
+const NAME_CHANGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function getRecentNameChanges(timestamps, now = Date.now()) {
+  const cutoff = now - NAME_CHANGE_WINDOW_MS;
+  return (timestamps || []).filter((timestamp) => new Date(timestamp).getTime() > cutoff);
+}
+
 const registerUser = async (req, res) => {
   try {
     const { username, email, password } = req.body;
@@ -48,6 +56,7 @@ const loginUser = async (req, res) => {
       token: token,
       user: {
         id: user._id,
+        name: user.name || user.username,
         username: user.username,
         email: user.email
       }
@@ -203,17 +212,93 @@ const getProfile = async (req, res) => {
       },
     ]);
 
+    const recentNameChanges = getRecentNameChanges(user.nameChangeTimestamps);
+    const currentName = user.name || user.username;
+
     return res.status(200).json({
-      name: user.username,
+      name: currentName,
       username: user.username,
       email: user.email,
       avatar: user.avatar || '',
-      avatarInitial: (user.username || user.email || '?').charAt(0).toUpperCase(),
+      avatarInitial: (currentName || user.email || '?').charAt(0).toUpperCase(),
+      remainingNameChanges: Math.max(0, NAME_CHANGE_LIMIT - recentNameChanges.length),
       createdAt: user.createdAt,
       joinedAt: user.createdAt,
       totalPins: stats?.totalPins || 0,
       totalLikes: stats?.totalLikes || 0,
       totalLikesReceived: stats?.totalLikes || 0,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const updateName = async (req, res) => {
+  try {
+    const rawName = req.body?.name;
+    if (typeof rawName !== 'string') {
+      return res.status(400).json({ message: 'Name must be between 2 and 40 characters' });
+    }
+
+    const name = rawName.trim();
+    if (name.length < 2 || name.length > 40) {
+      return res.status(400).json({ message: 'Name must be between 2 and 40 characters' });
+    }
+
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - NAME_CHANGE_WINDOW_MS);
+    const recentChangesExpression = {
+      $filter: {
+        input: { $ifNull: ['$nameChangeTimestamps', []] },
+        as: 'changeTimestamp',
+        cond: { $gt: ['$$changeTimestamp', cutoff] },
+      },
+    };
+    const user = await User.findOneAndUpdate(
+      {
+        _id: req.user,
+        $expr: {
+          $and: [
+            { $ne: [{ $ifNull: ['$name', '$username'] }, name] },
+            { $lt: [{ $size: recentChangesExpression }, NAME_CHANGE_LIMIT] },
+          ],
+        },
+      },
+      [
+        {
+          $set: {
+            name,
+            nameChangeTimestamps: {
+              $concatArrays: [recentChangesExpression, [now]],
+            },
+          },
+        },
+      ],
+      { new: true }
+    ).select('name username nameChangeTimestamps');
+
+    if (!user) {
+      const currentUser = await User.findById(req.user).select('name username nameChangeTimestamps');
+      if (!currentUser) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      const recentChanges = getRecentNameChanges(currentUser.nameChangeTimestamps, now.getTime());
+      if (recentChanges.length >= NAME_CHANGE_LIMIT) {
+        return res.status(429).json({ message: 'You can only change your name 2 times a day.' });
+      }
+      if ((currentUser.name || currentUser.username) === name) {
+        return res.status(400).json({ message: 'Your name is already set to this value' });
+      }
+
+      return res.status(409).json({ message: 'Unable to update your name. Please try again.' });
+    }
+
+    const recentChanges = getRecentNameChanges(user.nameChangeTimestamps, now.getTime());
+    return res.status(200).json({
+      message: 'Name updated successfully',
+      name: user.name,
+      remainingNameChanges: Math.max(0, NAME_CHANGE_LIMIT - recentChanges.length),
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -285,6 +370,7 @@ module.exports = {
   forgotPassword,
   resetPassword,
   getProfile,
+  updateName,
   changePassword,
   deleteAccount,
 };

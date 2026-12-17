@@ -7,6 +7,16 @@ const userSchema = new mongoose.Schema(
             required: true,
             unique: true,
         },
+        name: {
+            type: String,
+            trim: true,
+            minlength: 2,
+            maxlength: 40,
+        },
+        nameChangeTimestamps: {
+            type: [Date],
+            default: [],
+        },
         email: {
             type: String,
             required: true,

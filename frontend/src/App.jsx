@@ -1047,6 +1047,12 @@ function AppShell() {
     setUser(null);
   }
 
+  function handleNameUpdated(name) {
+    const updatedUser = { ...user, name };
+    setUser(updatedUser);
+    write("user", updatedUser);
+  }
+
   function handlePinCreated(newPin) {
     setPins((prev) => [newPin, ...prev]);
   }
@@ -1290,7 +1296,10 @@ function AppShell() {
             path="/profile"
             element={
               user ? (
-                <Profile onAccountDeleted={handleAccountDeleted} />
+                <Profile
+                  onAccountDeleted={handleAccountDeleted}
+                  onNameUpdated={handleNameUpdated}
+                />
               ) : (
                 <Navigate to="/login" state={{ from: "/profile" }} replace />
               )

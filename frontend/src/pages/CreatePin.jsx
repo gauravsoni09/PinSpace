@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API_URL from "../services/api";
+import { getLocalStorageItem } from "../services/storage";
 
 function CreatePin({ onPinCreated, darkMode }) {
   const [title, setTitle] = useState("");
@@ -35,8 +36,13 @@ function CreatePin({ onPinCreated, darkMode }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const token = localStorage.getItem("token");
-    const savedUser = JSON.parse(localStorage.getItem("user") || "null");
+    const token = getLocalStorageItem("token");
+    let savedUser = null;
+    try {
+      savedUser = JSON.parse(getLocalStorageItem("user") || "null");
+    } catch (error) {
+      console.warn("Unable to parse the saved user from local storage.", error);
+    }
 
     if (!token) {
       setError("Please login first to create a pin.");
@@ -70,7 +76,7 @@ function CreatePin({ onPinCreated, darkMode }) {
       } else {
         setError(data.message || "Failed to create pin");
       }
-    } catch (err) {
+    } catch {
       setError("Something went wrong. Please try again.");
     }
   }

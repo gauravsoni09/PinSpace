@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
+import { Input, Button, Alert } from "../components/FormControls";
 import API_URL from "../services/api";
 
-function ForgotPassword({ darkMode }) {
+function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -13,7 +15,6 @@ function ForgotPassword({ darkMode }) {
     setMessage("");
     setError("");
     setSending(true);
-
     try {
       const res = await fetch(`${API_URL}/api/auth/forgot-password`, {
         method: "POST",
@@ -21,89 +22,50 @@ function ForgotPassword({ darkMode }) {
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
-
       if (res.ok) {
-        setMessage(data.message);
+        setMessage(data.message || "Check your inbox for a reset link.");
         setEmail("");
       } else {
-        setError(data.message || "Failed to send reset link");
+        setError(data.message || "Couldn't send the reset link");
       }
-    } catch (err) {
-      setError("Something went wrong. Please try again.");
+    } catch {
+      setError("Couldn't reach the server. Please try again.");
     } finally {
       setSending(false);
     }
   }
 
   return (
-    <div
-      className={`min-h-screen flex items-center justify-center p-4 ${
-        darkMode ? "bg-gray-950" : "bg-gray-100"
-      }`}
-    >
-      <div
-        className={`p-8 rounded-2xl shadow-md w-full max-w-md border ${
-          darkMode
-            ? "bg-gray-900 border-gray-800 text-gray-100"
-            : "bg-white border-transparent text-gray-800"
-        }`}
-      >
-        <h2 className="text-2xl font-bold text-center mb-2">Forgot Password</h2>
-        <p
-          className={`text-sm text-center mb-6 ${
-            darkMode ? "text-gray-400" : "text-gray-600"
-          }`}
-        >
-          Enter your registered email and we'll send you a reset link.
-        </p>
-
-        {message && (
-          <p className="text-green-500 text-sm mb-4 text-center font-medium">
-            {message}
-          </p>
-        )}
-        {error && (
-          <p className="text-red-500 text-sm mb-4 text-center">{error}</p>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="email"
-            placeholder="Registered Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
-              darkMode
-                ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                : "bg-white border-gray-300 text-gray-900"
-            }`}
-          />
-
-          <button
-            type="submit"
-            disabled={sending}
-            className="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition disabled:opacity-60 cursor-pointer"
-          >
-            {sending ? "Sending Link..." : "Send Reset Link"}
-          </button>
-        </form>
-
-        <p
-          className={`text-sm text-center mt-4 ${
-            darkMode ? "text-gray-400" : "text-gray-600"
-          }`}
-        >
-          Remembered your password?{" "}
-          <Link
-            to="/login"
-            className="text-red-500 font-semibold hover:underline"
-          >
-            Back to Login
+    <AuthLayout
+      title="Reset your password"
+      subtitle="Enter the email you registered with and we'll send you a reset link."
+      footer={
+        <>
+          Remembered it?{" "}
+          <Link to="/login" className="font-semibold text-red-600 hover:underline">
+            Back to log in
           </Link>
-        </p>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {message && <Alert type="success">{message}</Alert>}
+        {error && <Alert>{error}</Alert>}
+        <Input
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <Button type="submit" loading={sending} className="w-full">
+          {sending ? "Sending…" : "Send reset link"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
 

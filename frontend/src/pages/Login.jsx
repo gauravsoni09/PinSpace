@@ -1,16 +1,23 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import AuthLayout from "../components/AuthLayout";
+import { Input, PasswordInput, Button, Alert } from "../components/FormControls";
+import { useToast } from "../components/useToast";
 import API_URL from "../services/api";
 
-function Login({ setUser, darkMode }) {
+function Login({ setUser }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
 
   async function handleSubmit(e) {
     e.preventDefault();
+    setError("");
+    setLoading(true);
     try {
       const res = await fetch(`${API_URL}/api/auth/login`, {
         method: "POST",
@@ -23,106 +30,62 @@ function Login({ setUser, darkMode }) {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
         if (setUser) setUser(data.user);
-        navigate("/");
+        toast(`Welcome back, ${data.user.username}`, "success");
+        navigate(location.state?.from || "/", { replace: true });
       } else {
-        setError(data.message || "Login failed");
+        setError(data.message || "Login failed. Check your email and password.");
       }
-    } catch (err) {
-      setError("Something went wrong. Please try again.");
+    } catch {
+      setError("Couldn't reach the server. Please try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <div
-      className={`min-h-screen flex items-center justify-center p-4 ${
-        darkMode ? "bg-gray-950" : "bg-gray-100"
-      }`}
-    >
-      <div
-        className={`p-8 rounded-2xl shadow-md w-full max-w-md border ${
-          darkMode
-            ? "bg-gray-900 border-gray-800 text-gray-100"
-            : "bg-white border-transparent text-gray-800"
-        }`}
-      >
-        <h2 className="text-2xl font-bold text-center mb-6">Welcome Back</h2>
-
-        {error && (
-          <p className="text-red-500 text-sm mb-4 text-center">{error}</p>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
-              darkMode
-                ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                : "bg-white border-gray-300 text-gray-900"
-            }`}
-          />
-
-          <div>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className={`w-full px-4 py-2 pr-16 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
-                  darkMode
-                    ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                    : "bg-white border-gray-300 text-gray-900"
-                }`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className={`absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold hover:text-red-500 ${
-                  darkMode ? "text-gray-400" : "text-gray-500"
-                }`}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-
-            <div className="text-right mt-1.5">
-              <Link
-                to="/forgot-password"
-                className="text-xs text-red-500 font-semibold hover:underline"
-              >
-                Forgot Password?
-              </Link>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition cursor-pointer"
-          >
-            Login
-          </button>
-        </form>
-
-        <p
-          className={`text-sm text-center mt-4 ${
-            darkMode ? "text-gray-400" : "text-gray-600"
-          }`}
-        >
-          Don't have an account?{" "}
-          <Link
-            to="/register"
-            className="text-red-500 font-semibold hover:underline"
-          >
-            Register
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Log in to like, comment and share your own pins."
+      footer={
+        <>
+          New to PinSpace?{" "}
+          <Link to="/register" className="font-semibold text-red-600 hover:underline">
+            Create an account
           </Link>
-        </p>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <Input
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <PasswordInput
+          id="password"
+          label="Password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          labelRight={
+            <Link to="/forgot-password" className="text-xs font-semibold text-red-600 hover:underline">
+              Forgot password?
+            </Link>
+          }
+        />
+        <Button type="submit" loading={loading} className="w-full">
+          {loading ? "Logging in…" : "Log in"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
 

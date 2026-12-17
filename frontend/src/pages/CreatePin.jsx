@@ -150,15 +150,15 @@ function CreatePin({ onPinCreated, darkMode }) {
 
   return (
     <div
-      className={`min-h-screen flex items-center justify-center p-4 ${
-        darkMode ? "bg-gray-950" : "bg-gray-100"
+      className={`flex min-h-screen items-center justify-center p-4 ${
+        darkMode ? "bg-zinc-950" : "bg-zinc-100"
       }`}
     >
       <div
-        className={`p-8 rounded-2xl shadow-md w-full max-w-md border ${
+        className={`w-full max-w-md rounded-2xl border p-5 shadow-md sm:p-8 ${
           darkMode
-            ? "bg-gray-900 border-gray-800 text-gray-100"
-            : "bg-white border-transparent text-gray-800"
+            ? "border-zinc-800 bg-zinc-900 text-zinc-100"
+            : "border-zinc-200 bg-white text-zinc-900"
         }`}
       >
         <h2 className="text-2xl font-bold text-center mb-6">
@@ -166,7 +166,11 @@ function CreatePin({ onPinCreated, darkMode }) {
         </h2>
 
         {error && (
-          <p className="text-red-500 text-sm mb-4 text-center">{error}</p>
+          <p role="alert" className={`mb-4 rounded-xl border px-3.5 py-3 text-center text-sm ${
+            darkMode
+              ? "border-red-900 bg-red-950/40 text-red-300"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}>{error}</p>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -176,10 +180,10 @@ function CreatePin({ onPinCreated, darkMode }) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
-            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
+            className={`min-h-11 w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 ${
               darkMode
-                ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                : "bg-white border-gray-300 text-gray-900"
+                ? "border-zinc-700 bg-zinc-800 text-zinc-100 placeholder:text-zinc-400"
+                : "border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400"
             }`}
           />
 
@@ -188,10 +192,10 @@ function CreatePin({ onPinCreated, darkMode }) {
             value={description}
             onChange={setDescription}
             rows="3"
-            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
+            className={`min-h-28 w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 ${
               darkMode
-                ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                : "bg-white border-gray-300 text-gray-900"
+                ? "border-zinc-700 bg-zinc-800 text-zinc-100 placeholder:text-zinc-400"
+                : "border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400"
             }`}
           />
 
@@ -204,12 +208,12 @@ function CreatePin({ onPinCreated, darkMode }) {
                 setImageUrl("");
                 setError("");
               }}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              className={`flex min-h-10 flex-1 items-center justify-center rounded-xl border px-2 py-2 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-red-500 ${
                 uploadMode === "url"
                   ? "bg-red-600 text-white border-red-600"
                   : darkMode
-                  ? "bg-gray-800 text-gray-300 border-gray-700"
-                  : "bg-gray-100 text-gray-700 border-gray-300"
+                  ? "border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                  : "border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
               }`}
             >
               🔗 Paste Image URL
@@ -222,12 +226,12 @@ function CreatePin({ onPinCreated, darkMode }) {
                 setImageUrl("");
                 setError("");
               }}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              className={`flex min-h-10 flex-1 items-center justify-center rounded-xl border px-2 py-2 text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-red-500 ${
                 uploadMode === "file"
                   ? "bg-red-600 text-white border-red-600"
                   : darkMode
-                  ? "bg-gray-800 text-gray-300 border-gray-700"
-                  : "bg-gray-100 text-gray-700 border-gray-300"
+                  ? "border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                  : "border-zinc-300 bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
               }`}
             >
               📁 Upload from Device
@@ -241,10 +245,10 @@ function CreatePin({ onPinCreated, darkMode }) {
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               required
-              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 ${
+              className={`min-h-11 w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 ${
                 darkMode
-                  ? "bg-gray-800 border-gray-700 text-white placeholder-gray-400"
-                  : "bg-white border-gray-300 text-gray-900"
+                  ? "border-zinc-700 bg-zinc-800 text-zinc-100 placeholder:text-zinc-400"
+                  : "border-zinc-300 bg-white text-zinc-900 placeholder:text-zinc-400"
               }`}
             />
           ) : (
@@ -254,21 +258,21 @@ function CreatePin({ onPinCreated, darkMode }) {
                 accept="image/*"
                 onChange={handleFileChange}
                 required={!imageUrl}
-                className={`w-full px-3 py-2 border rounded-lg text-sm file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700 ${
+                className={`min-h-11 w-full rounded-xl border px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:px-3 file:py-1 file:text-xs file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700 ${
                   darkMode
-                    ? "bg-gray-800 border-gray-700 text-gray-300"
-                    : "bg-white border-gray-300 text-gray-700"
+                    ? "border-zinc-700 bg-zinc-800 text-zinc-300"
+                    : "border-zinc-300 bg-white text-zinc-700"
                 }`}
               />
               <p
                 className={`text-[11px] mt-1 ${
-                  darkMode ? "text-gray-400" : "text-gray-500"
+                  darkMode ? "text-zinc-400" : "text-zinc-500"
                 }`}
               >
                 Max size: 7 MB (JPG, PNG, WEBP)
               </p>
               {processingImage && (
-                <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
                   Optimizing image…
                 </p>
               )}
@@ -282,7 +286,7 @@ function CreatePin({ onPinCreated, darkMode }) {
 
           {/* Live Image Preview */}
           {imageUrl && (
-            <div className="rounded-lg overflow-hidden border border-gray-300 dark:border-gray-700 max-h-48 flex justify-center bg-black/5">
+            <div className="flex max-h-48 justify-center overflow-hidden rounded-xl border border-zinc-300 bg-black/5 dark:border-zinc-700">
               <img
                 src={imageUrl}
                 alt="Preview"
@@ -306,7 +310,7 @@ function CreatePin({ onPinCreated, darkMode }) {
           <button
             type="submit"
             disabled={processingImage}
-            className="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
+            className="min-h-11 w-full rounded-xl bg-red-600 py-2.5 font-semibold text-white transition hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {processingImage ? "Optimizing image…" : "Publish Pin"}
           </button>

@@ -118,7 +118,7 @@ function Admin() {
   const panelClass =
     "rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900";
   const inputClass =
-    "w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100";
+    "min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100";
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
@@ -149,7 +149,7 @@ function Admin() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 w-full rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? "Verifying…" : "Unlock admin panel"}
             </button>
@@ -168,7 +168,7 @@ function Admin() {
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="min-h-10 rounded-full border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 focus-visible:ring-2 focus-visible:ring-red-500 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               Logout
             </button>

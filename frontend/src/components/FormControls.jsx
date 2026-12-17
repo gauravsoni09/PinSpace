@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 const inputClassName =
-  "block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
+  "block min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 export function Input({ id, label, labelRight, className = "", ...props }) {
   return (
@@ -52,7 +52,7 @@ export function Button({ loading = false, disabled = false, className = "", chil
   return (
     <button
       disabled={loading || disabled}
-      className={`inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       {...props}
     >
       {children}
@@ -64,7 +64,7 @@ export function Alert({ type = "error", children }) {
   return (
     <div
       role={type === "error" ? "alert" : "status"}
-      className={`rounded-xl border px-3.5 py-3 text-sm ${
+      className={`wrap-break-word rounded-xl border px-3.5 py-3 text-sm ${
         type === "success"
           ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
           : "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"

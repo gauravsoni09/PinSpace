@@ -103,7 +103,7 @@ function HashtagAutocompleteTextarea({ value, onChange, ...textareaProps }) {
   }
 
   return (
-    <div ref={containerRef}>
+    <div ref={containerRef} className="relative">
       <textarea
         {...restProps}
         ref={textareaRef}
@@ -137,7 +137,7 @@ function HashtagAutocompleteTextarea({ value, onChange, ...textareaProps }) {
           id={listId}
           role="listbox"
           aria-label="Hashtag suggestions"
-          className="mt-2 flex flex-wrap gap-2 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+          className="absolute left-0 right-0 top-full z-50 mt-2 flex max-h-48 flex-wrap gap-2 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-2 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
         >
           {suggestions.map((tag, index) => (
             <button

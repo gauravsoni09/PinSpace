@@ -103,7 +103,7 @@ async function downloadImage(pin) {
 }
 
 const btnNeutral =
-  "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition bg-zinc-100 text-zinc-800 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700";
+  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-zinc-100 px-3 py-2 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-200 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700";
 
 function Avatar({ name, className = "size-8 text-sm" }) {
   return (
@@ -159,7 +159,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
             e.currentTarget.src = FALLBACK_IMG;
             setLoaded(true);
           }}
-          className={`block w-full object-cover transition duration-500 group-hover:scale-[1.03] ${
+          className={`block h-auto w-full object-cover transition duration-500 group-hover:scale-[1.03] ${
             loaded ? "opacity-100" : "opacity-0"
           }`}
         />
@@ -167,7 +167,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
           type="button"
           onClick={() => onOpen(pin)}
           aria-label={`Open ${pin.title}`}
-          className="absolute inset-0 cursor-zoom-in bg-linear-to-t from-black/50 via-transparent to-transparent opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100"
+          className="absolute inset-0 cursor-zoom-in bg-linear-to-t from-black/50 via-transparent to-transparent opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
         />
         <div className="absolute right-2.5 top-2.5 z-10 flex gap-2 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           {canDelete && (
@@ -177,7 +177,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
               onClick={() => onDelete(pin)}
               title="Delete"
               aria-label="Delete pin"
-              className="flex size-9 items-center justify-center rounded-full bg-white/90 text-base shadow-md backdrop-blur transition hover:bg-red-600 disabled:opacity-50"
+              className="flex size-9 items-center justify-center rounded-full bg-white/90 text-base text-zinc-900 shadow-md backdrop-blur transition hover:bg-red-600 hover:text-white focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-50"
             >
               🗑️
             </button>
@@ -188,7 +188,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
             aria-pressed={liked}
             title={liked ? "Unlike" : "Like"}
             className={`flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold shadow-md backdrop-blur transition ${
-              liked ? "bg-red-600" : "bg-white/90 hover:bg-white"
+              liked ? "bg-red-600 text-white" : "bg-white/90 text-zinc-900 hover:bg-white"
             }`}
           >
               {liked ? "❤️" : "🤍"} <span>{likeCount}</span>
@@ -196,7 +196,7 @@ function PinCard({ pin, likeCount, liked, canDelete, deleting, onOpen, onLike, o
         </div>
       </div>
 
-      <div className="flex items-start justify-between gap-3 px-1 pt-2.5">
+      <div className="flex items-start justify-between gap-3 px-2 pt-2.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{pin.title}</h2>
           {pin.description && (
@@ -352,8 +352,8 @@ function PinModal({
 
         {/* Details */}
         <div className="flex min-h-0 flex-col">
-          <div className="flex items-center justify-between gap-2 border-b border-zinc-100 p-4 dark:border-zinc-800">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 p-3 dark:border-zinc-800 sm:p-4">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <button
                 onClick={() => onLike(pin._id)}
                 aria-pressed={liked}
@@ -413,7 +413,7 @@ function PinModal({
                   </p>
                 </div>
               ) : (
-                <h2 className="text-2xl font-bold tracking-tight">{pin.title}</h2>
+                <h2 className="wrap-break-word text-2xl font-bold tracking-tight">{pin.title}</h2>
               )}
               {isAuthor && (
                 <span className="mt-1 shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
@@ -773,7 +773,7 @@ function Home({
             <ul
               id="pin-search-recommendations"
               role="listbox"
-              className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 text-left shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+              className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 text-left shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
             >
               {suggestions.map((suggestion, index) => (
                 <li key={`${suggestion.toLowerCase()}-${index}`}>
@@ -1189,18 +1189,17 @@ function AppShell() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Navbar */}
-      <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/80 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/80">
-        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90">
+        <nav className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:flex-nowrap sm:px-6 sm:py-0">
           <Link
             to="/"
             onClick={closePinModal}
-            className="flex items-center gap-2 text-xl font-bold tracking-tight text-red-600"
+            className="shrink-0 text-lg font-bold tracking-tight text-red-600 sm:text-xl"
           >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-red-600 text-sm text-white">P</span>
-            <span className="hidden sm:inline">PinSpace</span>
+            PinSpace
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
             {pins.length > 0 && (
               <span className="hidden text-sm text-zinc-500 dark:text-zinc-400 md:inline">{pins.length} pins</span>
             )}
@@ -1208,7 +1207,7 @@ function AppShell() {
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? "Switch to light theme" : "Switch to dark theme"}
-              className="rounded-full px-2.5 py-1.5 text-lg transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-lg transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               {darkMode ? "☀️" : "🌙"}
             </button>
@@ -1217,7 +1216,7 @@ function AppShell() {
               <>
                 <Link
                   to="/create"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 sm:px-4"
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 sm:px-4"
                 >
                   <span>+</span>
                   <span className="hidden sm:inline">Create</span>
@@ -1225,14 +1224,14 @@ function AppShell() {
                 <Link
                   to="/profile"
                   aria-label="Open your profile"
-                  className="flex items-center gap-2 rounded-full transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="flex min-h-10 shrink-0 items-center gap-2 rounded-full transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 >
                   <Avatar name={user.username} />
                   <span className="hidden text-sm font-medium sm:inline">{user.username}</span>
                 </Link>
                 <button
                   onClick={handleLogout}
-                  className="rounded-full px-3 py-2 text-sm font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-red-600 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="shrink-0 rounded-full px-2.5 py-2 text-sm font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-red-600 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:px-3"
                 >
                   Log out
                 </button>
@@ -1241,13 +1240,13 @@ function AppShell() {
               <>
                 <Link
                   to="/login"
-                  className="rounded-full px-3.5 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  className="shrink-0 rounded-full px-2.5 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:px-3.5"
                 >
                   Log in
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
+                  className="shrink-0 rounded-full bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 sm:px-4"
                 >
                   Sign up
                 </Link>

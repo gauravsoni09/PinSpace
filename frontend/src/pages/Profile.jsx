@@ -18,6 +18,7 @@ function Profile({ onAccountDeleted }) {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
+  const [sendingResetLink, setSendingResetLink] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -93,6 +94,24 @@ function Profile({ onAccountDeleted }) {
       toast(message, "error");
     } finally {
       setSavingPassword(false);
+    }
+  }
+
+  async function handleForgotPassword() {
+    setSendingResetLink(true);
+    try {
+      const res = await fetch(`${API_URL}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: profile.email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || "Couldn't send the password reset link.");
+      toast(data.message || "Password reset link sent to your email.", "success");
+    } catch (error) {
+      toast(error.message || "Couldn't send the password reset link.", "error");
+    } finally {
+      setSendingResetLink(false);
     }
   }
 
@@ -206,6 +225,16 @@ function Profile({ onAccountDeleted }) {
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 required
+                labelRight={
+                  <button
+                    type="button"
+                    onClick={handleForgotPassword}
+                    disabled={sendingResetLink || !profile.email}
+                    className="text-xs font-semibold text-red-600 transition hover:text-red-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:text-red-300"
+                  >
+                    {sendingResetLink ? "Sending…" : "Forgot password?"}
+                  </button>
+                }
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <PasswordInput

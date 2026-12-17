@@ -1223,11 +1223,11 @@ function AppShell() {
                 </Link>
                 <Link
                   to="/profile"
-                  aria-label="Open your profile"
-                  className="flex min-h-10 shrink-0 items-center gap-2 rounded-full transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  title={user?.name || "Profile"}
+                  aria-label="Open profile"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full transition hover:ring-2 hover:ring-red-500/30 dark:hover:ring-red-400/30"
                 >
-                  <Avatar name={user.username} />
-                  <span className="hidden text-sm font-medium sm:inline">{user.username}</span>
+                  <Avatar name={user.name || user.username} className="size-9 text-sm" />
                 </Link>
                 <button
                   onClick={handleLogout}

@@ -192,22 +192,36 @@ function SkeletonGrid() {
 /* ------------------------------------------------------------------ */
 function PinModal({
   pin, user, liked, likeCount, comments, isAuthor, deleting, canDeleteComment,
-  onClose, onPrev, onNext, onLike, onDeletePin, onAddComment, onDeleteComment, onTogglePinComment, onToast,
+  onClose, onPrev, onNext, onLike, onDeletePin, onUpdatePin, onAddComment, onDeleteComment, onTogglePinComment,
+  onToast,
 }) {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(pin.title || "");
+  const [editDescription, setEditDescription] = useState(pin.description || "");
+  const [saving, setSaving] = useState(false);
   const owner = getOwnerName(pin);
+
+  const cancelEdit = useCallback(() => {
+    setEditTitle(pin.title || "");
+    setEditDescription(pin.description || "");
+    setIsEditing(false);
+  }, [pin.title, pin.description]);
 
   useEffect(() => {
     const onKey = (e) => {
       const typing = ["INPUT", "TEXTAREA"].includes(e.target.tagName);
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (isEditing) cancelEdit();
+        else onClose();
+      }
       else if (!typing && e.key === "ArrowLeft" && onPrev) onPrev();
       else if (!typing && e.key === "ArrowRight" && onNext) onNext();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, onPrev, onNext]);
+  }, [cancelEdit, isEditing, onClose, onPrev, onNext]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -237,6 +251,20 @@ function PinModal({
     if (!text.trim()) return;
     onAddComment(pin._id, text.trim());
     setText("");
+  }
+
+  const hasChanges =
+    editTitle.trim() !== (pin.title || "") || editDescription.trim() !== (pin.description || "");
+
+  async function saveEdit() {
+    if (!editTitle.trim() || !hasChanges || saving) return;
+    setSaving(true);
+    const updated = await onUpdatePin(pin._id, {
+      title: editTitle.trim(),
+      description: editDescription.trim(),
+    });
+    setSaving(false);
+    if (updated) setIsEditing(false);
   }
 
   const navBtn =
@@ -306,7 +334,42 @@ function PinModal({
 
           <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-5">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="text-2xl font-bold tracking-tight">{pin.title}</h2>
+              {isEditing ? (
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="edit-pin-title" className="mb-1.5 block text-sm font-medium">
+                    Title
+                  </label>
+                  <input
+                    id="edit-pin-title"
+                    type="text"
+                    value={editTitle}
+                    maxLength={100}
+                    disabled={saving}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                  />
+                  <p className="mt-1 text-right text-xs text-zinc-500 dark:text-zinc-400">
+                    {editTitle.length}/100
+                  </p>
+                  <label htmlFor="edit-pin-description" className="mb-1.5 mt-3 block text-sm font-medium">
+                    Description
+                  </label>
+                  <textarea
+                    id="edit-pin-description"
+                    value={editDescription}
+                    maxLength={500}
+                    rows={4}
+                    disabled={saving}
+                    onChange={(e) => setEditDescription(e.target.value)}
+                    className="w-full resize-y rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-red-500 focus:outline-none focus:ring-4 focus:ring-red-500/15 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+                  />
+                  <p className="mt-1 text-right text-xs text-zinc-500 dark:text-zinc-400">
+                    {editDescription.length}/500
+                  </p>
+                </div>
+              ) : (
+                <h2 className="text-2xl font-bold tracking-tight">{pin.title}</h2>
+              )}
               {isAuthor && (
                 <span className="mt-1 shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
                   Your pin
@@ -314,20 +377,50 @@ function PinModal({
               )}
             </div>
             {owner && <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Posted by {owner}</p>}
-            {pin.description && (
+            {!isEditing && pin.description && (
               <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
                 {pin.description}
               </p>
             )}
 
             {isAuthor && (
-              <button
-                onClick={() => onDeletePin(pin)}
-                disabled={deleting}
-                className="mt-4 rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/30"
-              >
-                {deleting ? "Deleting…" : "🗑️ Delete pin"}
-              </button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {isEditing ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      className="rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={saveEdit}
+                      disabled={saving || !editTitle.trim() || !hasChanges}
+                      className="rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {saving ? "Saving…" : "Save changes"}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                    className="rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                  >
+                    Edit
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onDeletePin(pin)}
+                  disabled={deleting}
+                  className="rounded-xl border border-zinc-300 px-3 py-1.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60 dark:border-zinc-700 dark:text-red-400 dark:hover:bg-red-950/30"
+                >
+                  {deleting ? "Deleting…" : "🗑️ Delete pin"}
+                </button>
+              </div>
             )}
 
             <hr className="my-5 border-zinc-100 dark:border-zinc-800" />
@@ -448,7 +541,7 @@ const secondaryBtn =
 
 function Home({
   pins, loading, error, onRetry, user, likedPins, comments, isPinAuthor, deletingPinId,
-  onRequestDelete, onToggleLike, onAddComment, onDeleteComment, onTogglePinComment, onToast,
+  onRequestDelete, onUpdatePin, onToggleLike, onAddComment, onDeleteComment, onTogglePinComment, onToast,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
@@ -646,6 +739,7 @@ function Home({
 
       {selectedPin && (
         <PinModal
+          key={selectedPin._id}
           pin={selectedPin}
           user={user}
           liked={!!likeId && likesOf(selectedPin._id).includes(likeId)}
@@ -661,6 +755,7 @@ function Home({
           onNext={idx >= 0 && idx < visible.length - 1 ? () => go(visible[idx + 1]) : null}
           onLike={onToggleLike}
           onDeletePin={onRequestDelete}
+          onUpdatePin={onUpdatePin}
           onAddComment={onAddComment}
           onDeleteComment={onDeleteComment}
           onTogglePinComment={onTogglePinComment}
@@ -748,6 +843,39 @@ function AppShell() {
 
   function handlePinCreated(newPin) {
     setPins((prev) => [newPin, ...prev]);
+  }
+
+  async function handleUpdatePin(pinId, { title, description }) {
+    const token = getLocalStorageItem("token");
+    if (!token) {
+      toast("Your session expired. Log in again.", "error");
+      navigate("/login");
+      return false;
+    }
+
+    try {
+      const res = await fetch(`${API_URL}/api/pins/${pinId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ title, description }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(data.message || "Failed to update pin", "error");
+        return false;
+      }
+
+      setPins((current) => current.map((pin) => (pin._id === pinId ? data : pin)));
+      toast("Pin updated", "success");
+      return true;
+    } catch (error) {
+      console.error(error);
+      toast("Couldn't update the pin. Please try again.", "error");
+      return false;
+    }
   }
 
   function toggleLike(pinId) {
@@ -895,6 +1023,7 @@ function AppShell() {
                 isPinAuthor={isPinAuthor}
                 deletingPinId={deletingPinId}
                 onRequestDelete={setPinToDelete}
+                onUpdatePin={handleUpdatePin}
                 onToggleLike={toggleLike}
                 onAddComment={addComment}
                 onDeleteComment={deleteComment}

@@ -1555,7 +1555,7 @@ function AppShell() {
                           </button>
                         )}
                       </div>
-                      <div className="max-h-[70vh] overflow-y-auto p-2">
+                      <div className="max-h-[70vh] overscroll-contain overflow-y-auto p-2">
                         {notificationError && (
                           <div className="m-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
                             <p>{notificationError}</p>

@@ -274,7 +274,7 @@ const updateName = async (req, res) => {
           },
         },
       ],
-      { new: true }
+      { new: true, updatePipeline: true }
     ).select('name username nameChangeTimestamps');
 
     if (!user) {
